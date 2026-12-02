@@ -1,0 +1,6 @@
+augmentation:
+  flip_probability: 0.5
+  rotation_degrees: 15
+  rotation_probability: 0.5
+  pet_scale_range: [0.9, 1.1]
+  noise_std: 0.01
