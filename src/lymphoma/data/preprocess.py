@@ -1,26 +1,36 @@
-"""PET SUV conversion and robust intensity preprocessing."""
+"""PET/CT preprocessing, resampling, and body cropping.
+
+T12: PET SUV conversion and robust intensity preprocessing.
+T13: CT HU clipping/scaling, isotropic resampling, and body crop.
+"""
 
 from __future__ import annotations
 
 import argparse
 from pathlib import Path
 import tempfile
+from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
+from scipy import ndimage
 
 
 FloatArray = NDArray[np.float64]
 FLUORINE_18_HALF_LIFE_SECONDS = 6586.2
 
 
+def _validated_volume(data: NDArray[np.generic], name: str) -> FloatArray:
+    values = np.asarray(data, dtype=np.float64)
+    if values.ndim != 3:
+        raise ValueError(f"{name} must be 3D; got {values.ndim} dimensions.")
+    if not np.all(np.isfinite(values)):
+        raise ValueError(f"{name} must contain only finite values.")
+    return values
+
+
 def _validated_pet_data(pet_data: NDArray[np.generic]) -> FloatArray:
-    data = np.asarray(pet_data, dtype=np.float64)
-    if data.ndim != 3:
-        raise ValueError(f"PET data must be 3D; got {data.ndim} dimensions.")
-    if not np.all(np.isfinite(data)):
-        raise ValueError("PET data must contain only finite values.")
-    return data
+    return _validated_volume(pet_data, "PET data")
 
 
 def convert_to_suv(
@@ -159,6 +169,230 @@ def preprocess_pet(
     _save_nifti(suv_data, source_image, suv_output_path)
     _save_nifti(pet_data, source_image, pet_output_path)
     return pet_output_path, suv_output_path
+
+
+# --- T13: CT normalization, resampling, and body crop ---
+
+
+def clip_and_scale_ct(
+    ct_data: NDArray[np.generic],
+    hu_min: float = -1000.0,
+    hu_max: float = 1000.0,
+) -> FloatArray:
+    """Clip CT Hounsfield units and scale linearly to [-1, 1]."""
+    data = _validated_volume(ct_data, "CT data")
+    if not np.isfinite(hu_min) or not np.isfinite(hu_max) or hu_min >= hu_max:
+        raise ValueError("HU bounds must be finite and satisfy hu_min < hu_max.")
+    clipped = np.clip(data, hu_min, hu_max)
+    scaled = 2.0 * (clipped - hu_min) / (hu_max - hu_min) - 1.0
+    return np.asarray(scaled, dtype=np.float64)
+
+
+def _as_xyz(value: float | tuple[float, float, float], name: str) -> tuple[float, float, float]:
+    if isinstance(value, (int, float, np.floating)):
+        items = (float(value), float(value), float(value))
+    else:
+        try:
+            raw = tuple(float(v) for v in value)  # type: ignore[arg-type]
+        except TypeError as error:
+            raise ValueError(f"{name} must be a float or a 3-tuple of floats.") from error
+        if len(raw) != 3:
+            raise ValueError(f"{name} must have exactly 3 values.")
+        items = raw
+    if not all(np.isfinite(v) and v > 0 for v in items):
+        raise ValueError(f"{name} values must be positive and finite.")
+    return items
+
+
+def resample_to_spacing(
+    data: NDArray[np.generic],
+    source_spacing_mm: tuple[float, float, float],
+    target_spacing_mm: float | tuple[float, float, float] = 3.0,
+    *,
+    is_label: bool = False,
+) -> FloatArray:
+    """Resample a 3D volume to a target spacing in mm.
+
+    Uses linear interpolation for continuous volumes and nearest-neighbor for labels.
+    """
+    values = _validated_volume(data, "Volume")
+    source = _as_xyz(source_spacing_mm, "source_spacing_mm")
+    target = _as_xyz(target_spacing_mm, "target_spacing_mm")
+    zoom = tuple(src / tgt for src, tgt in zip(source, target))
+    order = 0 if is_label else 1
+    resampled = ndimage.zoom(values, zoom=zoom, order=order, mode="nearest")
+    if is_label:
+        resampled = (resampled > 0.5).astype(np.float64)
+    return np.asarray(resampled, dtype=np.float64)
+
+
+def resample_affine(
+    affine: NDArray[np.generic],
+    source_spacing_mm: tuple[float, float, float],
+    target_spacing_mm: float | tuple[float, float, float] = 3.0,
+) -> np.ndarray:
+    """Update a NIfTI affine after resampling to a new spacing."""
+    aff = np.asarray(affine, dtype=np.float64)
+    if aff.shape != (4, 4):
+        raise ValueError("affine must be a 4x4 matrix.")
+    source = _as_xyz(source_spacing_mm, "source_spacing_mm")
+    target = _as_xyz(target_spacing_mm, "target_spacing_mm")
+    scales = np.array([t / s for t, s in zip(target, source)] + [1.0], dtype=np.float64)
+    return aff @ np.diag(scales)
+
+
+def compute_body_crop_box(
+    ct_data: NDArray[np.generic],
+    *,
+    threshold_hu: float = -300.0,
+    margin_voxels: int = 4,
+) -> tuple[tuple[int, int], tuple[int, int], tuple[int, int]]:
+    """Compute an axis-aligned crop box covering the body on CT.
+
+    Voxels with HU greater than `threshold_hu` are considered body/foreground.
+    Returns ((x0,x1),(y0,y1),(z0,z1)) as half-open slices in NIfTI array order.
+    """
+    data = _validated_volume(ct_data, "CT data")
+    if not np.isfinite(threshold_hu):
+        raise ValueError("threshold_hu must be finite.")
+    if not isinstance(margin_voxels, int) or margin_voxels < 0:
+        raise ValueError("margin_voxels must be a non-negative integer.")
+
+    mask = data > threshold_hu
+    if not np.any(mask):
+        # Fallback: keep the whole volume rather than failing on edge cases.
+        return tuple((0, int(size)) for size in data.shape)  # type: ignore[return-value]
+
+    coords = np.argwhere(mask)
+    mins = coords.min(axis=0)
+    maxs = coords.max(axis=0) + 1
+    mins = np.maximum(mins - margin_voxels, 0)
+    maxs = np.minimum(maxs + margin_voxels, np.array(data.shape, dtype=int))
+    return tuple((int(lo), int(hi)) for lo, hi in zip(mins, maxs))  # type: ignore[return-value]
+
+
+def crop_to_box(
+    data: NDArray[np.generic],
+    box: tuple[tuple[int, int], tuple[int, int], tuple[int, int]],
+) -> FloatArray:
+    """Crop a 3D volume to a box returned by `compute_body_crop_box`."""
+    values = np.asarray(data)
+    if values.ndim != 3:
+        raise ValueError(f"Volume must be 3D; got {values.ndim} dimensions.")
+    (x0, x1), (y0, y1), (z0, z1) = box
+    shape = values.shape
+    for axis, (lo, hi) in enumerate(box):
+        if not (0 <= lo < hi <= shape[axis]):
+            raise ValueError(f"Invalid crop box {box} for shape {shape}.")
+    cropped = values[x0:x1, y0:y1, z0:z1]
+    return np.asarray(cropped, dtype=np.float64)
+
+
+def crop_affine(
+    affine: NDArray[np.generic],
+    box: tuple[tuple[int, int], tuple[int, int], tuple[int, int]],
+) -> np.ndarray:
+    """Shift a NIfTI affine so it matches a cropped volume."""
+    aff = np.asarray(affine, dtype=np.float64)
+    if aff.shape != (4, 4):
+        raise ValueError("affine must be a 4x4 matrix.")
+    origin_shift = np.array([box[0][0], box[1][0], box[2][0], 1.0], dtype=np.float64)
+    new_affine = aff.copy()
+    new_affine[:3, 3] = (aff @ origin_shift)[:3]
+    return new_affine
+
+
+def preprocess_study(
+    ct_path: Path,
+    pet_path: Path,
+    mask_path: Path,
+    output_dir: Path,
+    *,
+    target_spacing_mm: float | tuple[float, float, float] = 3.0,
+    body_threshold_hu: float = -300.0,
+    margin_voxels: int = 4,
+    pet_lower_percentile: float = 1.0,
+    pet_upper_percentile: float = 99.0,
+) -> dict[str, Path]:
+    """Preprocess a PET/CT/mask study into the contract layout.
+
+    Inputs are expected to be on the same grid (e.g. CTres/SUV/SEG from the dataset).
+    Outputs (in `output_dir`): `ct.nii.gz`, `pet.nii.gz`, `mask.nii.gz`, `suv.nii.gz`.
+
+    Geometry/CT (T13): resample PET/CT/mask to isotropic spacing, body-crop on CT,
+    then clip/scale CT to [-1, 1]. PET intensity normalization (T12) is applied to the
+    resampled/cropped SUV so `pet.nii.gz` is model-ready while `suv.nii.gz` preserves
+    the original SUV values for metrics.
+    """
+    try:
+        import nibabel as nib
+    except ImportError as error:
+        raise ImportError("Study preprocessing requires nibabel.") from error
+
+    ct_path = Path(ct_path)
+    pet_path = Path(pet_path)
+    mask_path = Path(mask_path)
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    ct_img = nib.as_closest_canonical(nib.load(str(ct_path)))
+    pet_img = nib.as_closest_canonical(nib.load(str(pet_path)))
+    mask_img = nib.as_closest_canonical(nib.load(str(mask_path)))
+
+    ct = _validated_volume(np.asanyarray(ct_img.dataobj), "CT")
+    pet = _validated_volume(np.asanyarray(pet_img.dataobj), "PET/SUV")
+    mask = np.asarray(np.asanyarray(mask_img.dataobj))
+    if mask.ndim != 3:
+        raise ValueError(f"Mask must be 3D; got {mask.ndim} dimensions.")
+    if not (ct.shape == pet.shape == mask.shape):
+        raise ValueError(
+            f"PET/CT/mask shapes must match; got ct={ct.shape}, pet={pet.shape}, mask={mask.shape}."
+        )
+    if not (
+        np.allclose(ct_img.affine, pet_img.affine, atol=1e-3)
+        and np.allclose(ct_img.affine, mask_img.affine, atol=1e-3)
+    ):
+        raise ValueError("PET/CT/mask affines must match (same grid).")
+
+    source_spacing = tuple(float(z) for z in ct_img.header.get_zooms()[:3])
+    target = _as_xyz(target_spacing_mm, "target_spacing_mm")
+
+    # 1) Resample to target spacing.
+    ct_r = resample_to_spacing(ct, source_spacing, target, is_label=False)
+    pet_r = resample_to_spacing(pet, source_spacing, target, is_label=False)
+    mask_r = resample_to_spacing(mask.astype(np.float64), source_spacing, target, is_label=True)
+    affine_r = resample_affine(ct_img.affine, source_spacing, target)
+
+    # 2) Body crop based on resampled CT (before scaling, HU range).
+    box = compute_body_crop_box(ct_r, threshold_hu=body_threshold_hu, margin_voxels=margin_voxels)
+    ct_c = crop_to_box(ct_r, box)
+    suv_c = crop_to_box(pet_r, box)
+    mask_c = (crop_to_box(mask_r, box) > 0.5).astype(np.float64)
+    affine_c = crop_affine(affine_r, box)
+
+    # 3) CT HU clip + scale; PET log1p + robust scaling (SUV preserved separately).
+    ct_out = clip_and_scale_ct(ct_c)
+    pet_out = robust_scale(
+        apply_log1p(suv_c),
+        lower_percentile=pet_lower_percentile,
+        upper_percentile=pet_upper_percentile,
+    )
+
+    out: dict[str, Path] = {}
+    outputs = {
+        "ct.nii.gz": (ct_out, np.float32),
+        "pet.nii.gz": (pet_out, np.float32),
+        "suv.nii.gz": (suv_c, np.float32),
+        "mask.nii.gz": (mask_c.astype(np.uint8), np.uint8),
+    }
+    for name, (arr, dtype) in outputs.items():
+        path = output_dir / name
+        img = nib.Nifti1Image(np.asarray(arr, dtype=dtype), affine_c)
+        img.header.set_zooms(target)
+        img.set_data_dtype(dtype)
+        nib.save(img, str(path))
+        out[name] = path
+    return out
 
 
 def main() -> None:
