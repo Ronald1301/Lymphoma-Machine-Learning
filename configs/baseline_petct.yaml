@@ -1,0 +1,46 @@
+experiment: baseline_petct
+seed: 42
+
+data:
+  manifest: data/manifest_lymphoma.csv
+  splits: data/splits/splits.json
+  processed_dir: data/processed
+  fold: null
+  modalities: [pet, ct]
+
+model:
+  name: segresnet
+  init_filters: 16
+  in_channels: 2
+  out_channels: 1
+
+training:
+  patch_size: [96, 96, 96]
+  positive_ratio: 0.6
+  batch_size: 2
+  num_samples: 2
+  num_workers: 0
+  max_epochs: 250
+  val_every: 5
+  early_stopping_patience: 25
+  optimizer: adamw
+  lr: 1.0e-4
+  weight_decay: 1.0e-5
+  loss: {dice: 0.5, bce: 0.5}
+  amp: true
+  checkpoint_dir: checkpoints/baseline_petct
+  resume: true
+
+augmentation:
+  misalign:
+    enabled: false
+    max_shift_voxels: 6
+    max_rotation_deg: 3
+    aligned_fraction: 0.5
+
+inference:
+  overlap: 0.5
+  threshold: 0.5
+
+output:
+  results_dir: results/baseline_petct
