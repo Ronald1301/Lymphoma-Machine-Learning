@@ -47,27 +47,27 @@ def baseline_studies(data: pd.DataFrame) -> pd.DataFrame:
     frame = frame[frame["patient_id"].notna() & frame["patient_id"].ne("")]
     frame = frame[frame["diagnosis_norm"].ne("")]
     frame = frame.sort_values(
-        ["patient_id", "study_date"], ascending=[True, True], na_position="last"
+        ["patient_id", "study_date"],
+        ascending=[True, True],
+        na_position="last",
+        kind="stable",
     )
     with_date = frame[frame["study_date"].notna()]
     picked = with_date.groupby("patient_id", sort=False).head(1)
     return picked.reset_index(drop=True)
 
 
-def stratified_sample(
-    studies: pd.DataFrame,
-    n: int,
-    fractions: dict[str, float],
-    seed: int,
-) -> pd.DataFrame:
-    """Muestreo estratificado por ``diagnosis_norm`` con semilla fija."""
-    rng = np.random.default_rng(seed)
+def _normalized_fractions(fractions: dict[str, float]) -> dict[str, float]:
     total_frac = sum(fractions.values())
     if total_frac <= 0:
         raise ValueError("Las fracciones deben sumar > 0")
-    norms = {k: v / total_frac for k, v in fractions.items()}
+    return {k: v / total_frac for k, v in fractions.items()}
 
-    counts = studies["diagnosis_norm"].value_counts().to_dict()
+
+def _target_quotas(
+    counts: dict[str, int], n: int, norms: dict[str, float]
+) -> dict[str, int]:
+    """Reparte ``n`` cupos entre las clases disponibles según ``norms``."""
     quotas: dict[str, int] = {}
     assigned = 0
     for label, frac in norms.items():
@@ -94,18 +94,139 @@ def stratified_sample(
         label = max(over, key=lambda k: quotas[k])
         quotas[label] -= 1
         assigned -= 1
+    return quotas
+
+
+def _fill_quota_gap(
+    deficits: dict[str, int], pool_counts: dict[str, int], total: int
+) -> dict[str, int]:
+    """Ajusta los cupos pendientes para que sumen exactamente ``total``."""
+    assigned = sum(deficits.values())
+    labels = list(deficits)
+    while assigned < total:
+        candidates = [
+            label for label in labels if pool_counts.get(label, 0) > deficits[label]
+        ]
+        if not candidates:
+            break
+        label = max(candidates, key=lambda k: pool_counts.get(k, 0) - deficits[k])
+        deficits[label] += 1
+        assigned += 1
+    while assigned > total:
+        over = [label for label, value in deficits.items() if value > 0]
+        if not over:
+            break
+        label = max(over, key=lambda k: deficits[k])
+        deficits[label] -= 1
+        assigned -= 1
+    return deficits
+
+
+def _validated_existing(studies: pd.DataFrame, existing: pd.DataFrame) -> pd.DataFrame:
+    """Devuelve las filas de ``studies`` que corresponden a la muestra existente."""
+    missing = {"patient_id", "study_id"} - set(existing.columns)
+    if missing:
+        raise ValueError(
+            f"La muestra existente no tiene columnas {', '.join(sorted(missing))}"
+        )
+    if existing["patient_id"].duplicated().any():
+        raise ValueError("La muestra existente tiene patient_id duplicados")
+
+    rows: list[pd.Series] = []
+    unknown: list[str] = []
+    mismatched: list[str] = []
+    for _, record in existing.iterrows():
+        patient_id = str(record["patient_id"])
+        match = studies[studies["patient_id"] == patient_id]
+        if match.empty:
+            unknown.append(patient_id)
+            continue
+        row = match.iloc[0]
+        expected = study_id_from_file_location(patient_id, row.get("File Location"))
+        if str(record["study_id"]) != expected:
+            mismatched.append(patient_id)
+            continue
+        rows.append(row)
+
+    if unknown:
+        raise ValueError(f"Pacientes de la muestra ausentes en el metadata: {unknown}")
+    if mismatched:
+        raise ValueError(f"study_id no coincide con el metadata: {mismatched}")
+    return pd.DataFrame(rows).reset_index(drop=True)
+
+
+def _draw_sample(
+    studies: pd.DataFrame,
+    n: int,
+    fractions: dict[str, float],
+    seed: int,
+    existing: pd.DataFrame | None,
+) -> pd.DataFrame:
+    if n <= 0:
+        raise ValueError("n debe ser positivo")
+    rng = np.random.default_rng(seed)
+    norms = _normalized_fractions(fractions)
+    counts = studies["diagnosis_norm"].value_counts().to_dict()
+
+    if existing is None or existing.empty:
+        kept = studies.iloc[0:0]
+        pool = studies
+        quotas = _target_quotas(counts, n, norms)
+    else:
+        if len(existing) > n:
+            raise ValueError(
+                f"La muestra existente ({len(existing)}) supera n ({n})"
+            )
+        kept = _validated_existing(studies, existing)
+        kept_ids = set(kept["patient_id"])
+        pool = studies[~studies["patient_id"].isin(kept_ids)]
+        targets = _target_quotas(counts, n, norms)
+        kept_counts = kept["diagnosis_norm"].value_counts().to_dict()
+        deficits = {
+            label: max(0, targets.get(label, 0) - int(kept_counts.get(label, 0)))
+            for label in norms
+        }
+        pool_counts = pool["diagnosis_norm"].value_counts().to_dict()
+        quotas = _fill_quota_gap(deficits, pool_counts, n - len(kept))
 
     parts: list[pd.DataFrame] = []
+    if not kept.empty:
+        parts.append(kept)
     for label, k in quotas.items():
         if k <= 0:
             continue
-        group = studies[studies["diagnosis_norm"] == label]
+        group = pool[pool["diagnosis_norm"] == label]
         idx = rng.choice(len(group), size=k, replace=False)
         parts.append(group.iloc[sorted(idx)])
     if not parts:
         raise ValueError("La muestra quedó vacía; revisa metadata y fracciones.")
     sample = pd.concat(parts, ignore_index=True)
     return sample.sample(frac=1.0, random_state=seed).reset_index(drop=True)
+
+
+def stratified_sample(
+    studies: pd.DataFrame,
+    n: int,
+    fractions: dict[str, float],
+    seed: int,
+) -> pd.DataFrame:
+    """Muestreo estratificado por ``diagnosis_norm`` con semilla fija."""
+    return _draw_sample(studies, n, fractions, seed, existing=None)
+
+
+def complete_sample(
+    studies: pd.DataFrame,
+    existing: pd.DataFrame,
+    n: int,
+    fractions: dict[str, float],
+    seed: int,
+) -> pd.DataFrame:
+    """Conserva ``existing`` y completa la muestra hasta ``n`` con semilla fija.
+
+    ``existing`` usa el formato de ``data/sample_ids.csv``. Los pacientes que ya
+    están en la muestra nunca se descartan; solo se sortean los cupos faltantes.
+    """
+    return _draw_sample(studies, n, fractions, seed, existing=existing)
 
 
 def to_sample_ids(studies: pd.DataFrame) -> pd.DataFrame:
@@ -135,9 +256,19 @@ def select_sample(
     n: int = DEFAULT_N,
     seed: int = DEFAULT_SEED,
     fractions: dict[str, float] | None = None,
+    existing: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
-    """Pipeline completo: metadata → baseline por paciente → muestra estratificada."""
+    """Pipeline completo: metadata → baseline por paciente → muestra estratificada.
+
+    Si se pasa ``existing`` (formato de ``data/sample_ids.csv``), esos estudios se
+    conservan y solo se completa el resto hasta ``n``.
+    """
     data = load_metadata(metadata_path)
     studies = baseline_studies(data)
-    sample = stratified_sample(studies, n, fractions or DEFAULT_FRACTIONS, seed)
+    if existing is None:
+        sample = stratified_sample(studies, n, fractions or DEFAULT_FRACTIONS, seed)
+    else:
+        sample = complete_sample(
+            studies, existing, n, fractions or DEFAULT_FRACTIONS, seed
+        )
     return to_sample_ids(sample)
