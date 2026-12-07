@@ -8,6 +8,7 @@ import pandas as pd
 
 from lymphoma.data.sample import (
     baseline_studies,
+    complete_sample,
     select_sample,
     stratified_sample,
     to_sample_ids,
@@ -87,3 +88,58 @@ def test_select_sample_from_csv(tmp_path: Path):
     assert len(sample) == 10
     counts = sample["diagnosis"].value_counts().to_dict()
     assert counts == {"lymphoma": 8, "negative": 2}
+
+
+def _base_and_completed(n_base: int = 8, n_total: int = 16):
+    studies = baseline_studies(_metadata_frame())
+    fractions = {"lymphoma": 0.5, "negative": 0.5}
+    base = to_sample_ids(stratified_sample(studies, n_base, fractions, seed=42))
+    full = to_sample_ids(
+        complete_sample(studies, base, n_total, fractions, seed=42)
+    )
+    return base, full
+
+
+def test_complete_sample_keeps_existing_and_fills_quota():
+    base, full = _base_and_completed()
+    assert len(full) == 16
+    assert full["patient_id"].is_unique
+    assert set(base["patient_id"]).issubset(set(full["patient_id"]))
+    assert full["diagnosis"].value_counts().to_dict() == {
+        "lymphoma": 8,
+        "negative": 8,
+    }
+
+
+def test_complete_sample_is_deterministic():
+    _, first = _base_and_completed()
+    _, second = _base_and_completed()
+    assert first["patient_id"].tolist() == second["patient_id"].tolist()
+
+
+def test_complete_sample_rejects_unknown_patient():
+    studies = baseline_studies(_metadata_frame())
+    existing = pd.DataFrame(
+        [{"patient_id": "PETCT_NOEXISTE", "study_id": "PETCT_NOEXISTE_1"}]
+    )
+    try:
+        complete_sample(
+            studies, existing, 10, {"lymphoma": 0.8, "negative": 0.2}, seed=42
+        )
+    except ValueError as exc:
+        assert "ausentes" in str(exc)
+    else:
+        raise AssertionError("Se esperaba ValueError por paciente desconocido")
+
+
+def test_complete_sample_rejects_n_smaller_than_existing():
+    base, _ = _base_and_completed()
+    studies = baseline_studies(_metadata_frame())
+    try:
+        complete_sample(
+            studies, base, 4, {"lymphoma": 0.8, "negative": 0.2}, seed=42
+        )
+    except ValueError as exc:
+        assert "supera n" in str(exc)
+    else:
+        raise AssertionError("Se esperaba ValueError por n menor que la muestra")
