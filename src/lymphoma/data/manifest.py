@@ -232,11 +232,25 @@ def build_manifest(
     return frame
 
 
+def _as_bool(value: object) -> bool:
+    """Interpreta booleanos ya escritos (``"false"``) sin convertirlos a True."""
+    if isinstance(value, str):
+        return value.strip().lower() in {"true", "1", "yes"}
+    if value is None:
+        return False
+    try:
+        if pd.isna(value):
+            return False
+    except (TypeError, ValueError):
+        pass
+    return bool(value)
+
+
 def write_manifest(frame: pd.DataFrame, path: Path) -> None:
     """Escribe el CSV UTF-8 con coma, booleanos ``true``/``false``."""
     out = frame.copy()
     for col in ("suv_available", "include"):
         if col in out.columns:
-            out[col] = out[col].map(lambda v: "true" if bool(v) else "false")
+            out[col] = out[col].map(lambda v: "true" if _as_bool(v) else "false")
     path.parent.mkdir(parents=True, exist_ok=True)
     out.to_csv(path, index=False, encoding="utf-8")
