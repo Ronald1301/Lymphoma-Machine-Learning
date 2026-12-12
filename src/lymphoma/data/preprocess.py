@@ -13,7 +13,6 @@ from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
-from scipy import ndimage
 
 
 FloatArray = NDArray[np.float64]
@@ -204,41 +203,99 @@ def _as_xyz(value: float | tuple[float, float, float], name: str) -> tuple[float
     return items
 
 
-def resample_to_spacing(
-    data: NDArray[np.generic],
-    source_spacing_mm: tuple[float, float, float],
+PREPROCESS_DEFAULTS: dict[str, Any] = {
+    "target_spacing_mm": 3.0,
+    "body_threshold_hu": -300.0,
+    "margin_voxels": 4,
+    "pet_lower_percentile": 1.0,
+    "pet_upper_percentile": 99.0,
+}
+
+
+def load_preprocess_config(path: Path) -> dict[str, Any]:
+    """Load T13 preprocessing parameters from a YAML file.
+
+    The YAML can be flat or nest the values under a ``preprocessing`` key. Missing
+    keys fall back to :data:`PREPROCESS_DEFAULTS`.
+    """
+    import yaml
+
+    path = Path(path)
+    with path.open("r", encoding="utf-8") as handle:
+        loaded = yaml.safe_load(handle) or {}
+    if not isinstance(loaded, dict):
+        raise ValueError(f"{path} must contain a YAML mapping.")
+    section = loaded.get("preprocessing", loaded)
+    if not isinstance(section, dict):
+        raise ValueError("'preprocessing' must be a YAML mapping.")
+    unknown = set(section) - set(PREPROCESS_DEFAULTS)
+    if unknown:
+        raise ValueError(f"Unknown preprocessing keys: {sorted(unknown)}")
+
+    config = {**PREPROCESS_DEFAULTS, **section}
+    _as_xyz(config["target_spacing_mm"], "target_spacing_mm")
+    for key in ("body_threshold_hu", "pet_lower_percentile", "pet_upper_percentile"):
+        value = config[key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError(f"{key} must be a finite number.")
+        if not np.isfinite(value):
+            raise ValueError(f"{key} must be a finite number.")
+    margin = config["margin_voxels"]
+    if isinstance(margin, bool) or not isinstance(margin, int) or margin < 0:
+        raise ValueError("margin_voxels must be a non-negative integer.")
+    return config
+
+
+def resample_image_to_spacing(
+    image: Any,
     target_spacing_mm: float | tuple[float, float, float] = 3.0,
     *,
     is_label: bool = False,
-) -> FloatArray:
-    """Resample a 3D volume to a target spacing in mm.
+) -> Any:
+    """Resample a NIfTI image onto an isotropic physical grid.
 
-    Uses linear interpolation for continuous volumes and nearest-neighbor for labels.
+    Uses ``nibabel.processing.resample_to_output`` so the output affine and the
+    sampled coordinates describe the same physical grid. ``scipy.ndimage.zoom``
+    is avoided on purpose: with its default ``grid_mode=False`` the corner-to-corner
+    extent is preserved, so the effective spacing does not match the affine we write.
+    Linear interpolation is used for continuous volumes and nearest-neighbor for
+    labels.
     """
-    values = _validated_volume(data, "Volume")
-    source = _as_xyz(source_spacing_mm, "source_spacing_mm")
+    import nibabel as nib
+    from nibabel.processing import resample_to_output
+
     target = _as_xyz(target_spacing_mm, "target_spacing_mm")
-    zoom = tuple(src / tgt for src, tgt in zip(source, target))
     order = 0 if is_label else 1
-    resampled = ndimage.zoom(values, zoom=zoom, order=order, mode="nearest")
+    resampled = resample_to_output(
+        image, voxel_sizes=target, order=order, mode="nearest"
+    )
     if is_label:
-        resampled = (resampled > 0.5).astype(np.float64)
-    return np.asarray(resampled, dtype=np.float64)
+        data = (np.asanyarray(resampled.dataobj) > 0.5).astype(np.float64)
+        resampled = nib.Nifti1Image(data, resampled.affine, resampled.header)
+    return resampled
 
 
-def resample_affine(
-    affine: NDArray[np.generic],
-    source_spacing_mm: tuple[float, float, float],
-    target_spacing_mm: float | tuple[float, float, float] = 3.0,
-) -> np.ndarray:
-    """Update a NIfTI affine after resampling to a new spacing."""
-    aff = np.asarray(affine, dtype=np.float64)
-    if aff.shape != (4, 4):
-        raise ValueError("affine must be a 4x4 matrix.")
-    source = _as_xyz(source_spacing_mm, "source_spacing_mm")
-    target = _as_xyz(target_spacing_mm, "target_spacing_mm")
-    scales = np.array([t / s for t, s in zip(target, source)] + [1.0], dtype=np.float64)
-    return aff @ np.diag(scales)
+def resample_image_to_reference(
+    image: Any,
+    reference: Any,
+    *,
+    is_label: bool = False,
+) -> Any:
+    """Resample a NIfTI image onto the grid (shape + affine) of ``reference``."""
+    import nibabel as nib
+    from nibabel.processing import resample_from_to
+
+    order = 0 if is_label else 1
+    resampled = resample_from_to(
+        image,
+        (reference.shape, reference.affine),
+        order=order,
+        mode="nearest",
+    )
+    if is_label:
+        data = (np.asanyarray(resampled.dataobj) > 0.5).astype(np.float64)
+        resampled = nib.Nifti1Image(data, resampled.affine, resampled.header)
+    return resampled
 
 
 def compute_body_crop_box(
@@ -354,21 +411,22 @@ def preprocess_study(
     ):
         raise ValueError("PET/CT/mask affines must match (same grid).")
 
-    source_spacing = tuple(float(z) for z in ct_img.header.get_zooms()[:3])
     target = _as_xyz(target_spacing_mm, "target_spacing_mm")
 
-    # 1) Resample to target spacing.
-    ct_r = resample_to_spacing(ct, source_spacing, target, is_label=False)
-    pet_r = resample_to_spacing(pet, source_spacing, target, is_label=False)
-    mask_r = resample_to_spacing(mask.astype(np.float64), source_spacing, target, is_label=True)
-    affine_r = resample_affine(ct_img.affine, source_spacing, target)
+    # 1) Resample CT onto an explicit isotropic physical grid, then align PET/mask.
+    ct_ref = resample_image_to_spacing(ct_img, target, is_label=False)
+    pet_ref = resample_image_to_reference(pet_img, ct_ref, is_label=False)
+    mask_ref = resample_image_to_reference(mask_img, ct_ref, is_label=True)
+    ct_r = _validated_volume(np.asanyarray(ct_ref.dataobj), "CT")
+    pet_r = _validated_volume(np.asanyarray(pet_ref.dataobj), "PET/SUV")
+    mask_r = np.asanyarray(mask_ref.dataobj)
 
     # 2) Body crop based on resampled CT (before scaling, HU range).
     box = compute_body_crop_box(ct_r, threshold_hu=body_threshold_hu, margin_voxels=margin_voxels)
     ct_c = crop_to_box(ct_r, box)
     suv_c = crop_to_box(pet_r, box)
     mask_c = (crop_to_box(mask_r, box) > 0.5).astype(np.float64)
-    affine_c = crop_affine(affine_r, box)
+    affine_c = crop_affine(ct_ref.affine, box)
 
     # 3) CT HU clip + scale; PET log1p + robust scaling (SUV preserved separately).
     ct_out = clip_and_scale_ct(ct_c)

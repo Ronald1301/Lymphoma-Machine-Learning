@@ -105,6 +105,7 @@ Los cuatro volúmenes de un estudio comparten **la misma rejilla**: misma forma,
 
 - **Orientación:** **(propuesta)** RAS canónica (`nibabel.as_closest_canonical`).
 - **Interpolación:** lineal para PET, CT y SUV; vecino más cercano para la máscara.
+- **Parámetros (T13):** `target_spacing_mm`, `body_threshold_hu`, `margin_voxels` y los percentiles PET se leen de `configs/preprocess.yaml` (CLI `scripts/preprocess_study.py`). Los valores por defecto del módulo coinciden con ese archivo.
 - **`meta.json` (propuesta):** forma y afín originales, caja del recorte del cuerpo en la rejilla de 3 mm, percentiles usados en el escalado del PET y versión del código. Permite auditar el preprocesado y llevar una predicción de vuelta a la geometría original si hiciera falta.
 
 ## 4. Predicciones
