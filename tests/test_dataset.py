@@ -6,6 +6,8 @@ from pathlib import Path
 import nibabel as nib
 import numpy as np
 import pandas as pd
+import pytest
+import torch
 
 from lymphoma.data.dataset import (
     build_dataloader,
@@ -273,3 +275,81 @@ def test_validation_loader_loads_full_volumes(tmp_path: Path):
     assert batch["mask"].shape[1] == 1
     # full volume shape from fixture
     assert batch["image"].shape[2:] == (32, 32, 32)
+
+
+def test_missing_processed_volume_raises_instead_of_falling_back_to_raw(tmp_path: Path):
+    manifest_path, _, processed_dir = _sample_fixture(tmp_path)
+    # Manifiesto con ruta cruda válida: aun así no debe usarse si falta el procesado.
+    raw_pet = tmp_path / "raw" / "P001_01" / "SUV.nii.gz"
+    _write_nifti(raw_pet, np.zeros((4, 4, 4), dtype=np.float32))
+    frame = pd.read_csv(manifest_path)
+    frame["pet_path"] = ""
+    frame.loc[frame["study_id"] == "P001_01", "pet_path"] = str(raw_pet)
+    frame.to_csv(manifest_path, index=False)
+    (processed_dir / "P001_01" / "pet.nii.gz").unlink()
+
+    manifest = load_manifest(manifest_path)
+    with pytest.raises(FileNotFoundError, match="P001_01"):
+        build_study_records(
+            manifest,
+            ["P001"],
+            processed_dir=processed_dir,
+            modalities=["pet", "ct"],
+        )
+
+
+def _collect_batches(loader) -> tuple[list[torch.Tensor], list[torch.Tensor]]:
+    images: list[torch.Tensor] = []
+    masks: list[torch.Tensor] = []
+    for batch in loader:
+        images.append(batch["image"].clone())
+        masks.append(batch["mask"].clone())
+    return images, masks
+
+
+def _train_loader(records, seed: int, *, num_samples: int = 2):
+    return build_dataloader(
+        records,
+        train=True,
+        batch_size=1,
+        patch_size=(16, 16, 16),
+        positive_ratio=0.6,
+        modalities=["pet", "ct"],
+        num_samples=num_samples,
+        num_workers=0,
+        seed=seed,
+    )
+
+
+def _train_records(tmp_path: Path):
+    manifest_path, splits_path, processed_dir = _sample_fixture(tmp_path)
+    manifest = load_manifest(manifest_path)
+    splits = load_splits(splits_path)
+    train_ids = resolve_split_patient_ids(splits, "train")
+    return build_study_records(
+        manifest, train_ids, processed_dir, modalities=["pet", "ct"]
+    )
+
+
+def test_same_seed_produces_identical_random_crops(tmp_path: Path):
+    records = _train_records(tmp_path)
+
+    images_a, masks_a = _collect_batches(_train_loader(records, seed=42))
+    images_b, masks_b = _collect_batches(_train_loader(records, seed=42))
+
+    assert len(images_a) == len(images_b)
+    for left, right in zip(images_a, images_b):
+        assert torch.equal(left, right)
+    for left, right in zip(masks_a, masks_b):
+        assert torch.equal(left, right)
+
+
+def test_different_seeds_produce_different_random_crops(tmp_path: Path):
+    records = _train_records(tmp_path)
+
+    images_42, _ = _collect_batches(_train_loader(records, seed=42))
+    images_43, _ = _collect_batches(_train_loader(records, seed=43))
+
+    assert any(
+        not torch.equal(left, right) for left, right in zip(images_42, images_43)
+    )

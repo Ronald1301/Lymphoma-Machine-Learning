@@ -123,29 +123,21 @@ def _resolve_processed_path(
     processed_dir: Path,
     study_id: str,
     filename: str,
-    manifest_row: pd.Series,
 ) -> Path:
-    """Resolve a processed volume path.
+    """Return ``processed_dir/<study_id>/<filename>`` or fail loudly.
 
-    Prefers ``processed_dir/<study_id>/<filename>`` (contract). Falls back to a
-    manifest column named after the file stem (e.g. ``pet_path``) when present.
+    The dataloader only accepts contract-compliant processed volumes
+    (``data/processed/<study_id>/{pet,ct,mask,suv}.nii.gz``). Falling back to the
+    raw manifest paths would silently train on unprocessed PET/CT, so a missing
+    file is a hard error with the expected path and the study ID.
     """
     candidate = processed_dir / study_id / filename
-    if candidate.is_file():
-        return candidate
-    stem = Path(filename).stem  # pet.nii.gz -> pet.nii
-    if stem.endswith(".nii"):
-        stem = Path(stem).stem
-    col = f"{stem}_path"
-    if col in manifest_row.index:
-        raw = manifest_row[col]
-        if isinstance(raw, str) and raw.strip():
-            path = Path(raw)
-            if not path.is_absolute():
-                # try repo-root-relative first
-                path = (Path.cwd() / path) if not path.exists() else path
-            if path.is_file():
-                return path
+    if not candidate.is_file():
+        raise FileNotFoundError(
+            f"Missing processed volume for study {study_id!r}: {candidate}. "
+            "Run the T13/T14 preprocessing step first; raw manifest paths are "
+            "never used as a fallback."
+        )
     return candidate
 
 
@@ -182,11 +174,11 @@ def build_study_records(
         record: dict[str, Any] = {
             "study_id": study_id,
             "patient_id": str(row["patient_id"]),
-            "mask": str(_resolve_processed_path(processed_dir, study_id, "mask.nii.gz", row)),
+            "mask": str(_resolve_processed_path(processed_dir, study_id, "mask.nii.gz")),
         }
         for modality in modalities:
             record[modality] = str(
-                _resolve_processed_path(processed_dir, study_id, f"{modality}.nii.gz", row)
+                _resolve_processed_path(processed_dir, study_id, f"{modality}.nii.gz")
             )
         records.append(record)
     return records
@@ -204,12 +196,18 @@ def build_transforms(
     modalities: Sequence[str] = ("pet", "ct"),
     num_samples: int = 1,
     allow_missing_keys: bool = False,
+    seed: int = DEFAULT_SEED,
 ) -> Compose:
     """Build MONAI transforms for training or validation.
 
     Training uses ``RandCropByPosNegLabeld`` with the requested positive/negative
     ratio. Validation loads full volumes (sliding-window inference is handled by
     the evaluation pipeline, not the dataset).
+
+    ``seed`` is applied to the transform pipeline with
+    ``Compose.set_random_state`` so random transforms (notably
+    ``RandCropByPosNegLabeld``) are reproducible. A ``torch.Generator`` only
+    controls ``DataLoader`` shuffling, not MONAI's internal RNG.
     """
     patch_size = tuple(int(v) for v in patch_size)
     if len(patch_size) != 3:
@@ -251,7 +249,7 @@ def build_transforms(
             )
         )
 
-    return Compose(transforms)
+    return Compose(transforms).set_random_state(seed=int(seed))
 
 
 def build_dataset(
@@ -263,6 +261,7 @@ def build_dataset(
     modalities: Sequence[str] = ("pet", "ct"),
     num_samples: int = 1,
     cache_rate: float = 0.0,
+    seed: int = DEFAULT_SEED,
 ) -> Dataset:
     """Create a MONAI Dataset (or CacheDataset when ``cache_rate>0``)."""
     transforms = build_transforms(
@@ -271,6 +270,7 @@ def build_dataset(
         positive_ratio=positive_ratio,
         modalities=modalities,
         num_samples=num_samples,
+        seed=seed,
     )
     if cache_rate and cache_rate > 0:
         return CacheDataset(
@@ -279,6 +279,22 @@ def build_dataset(
             cache_rate=float(cache_rate),
         )
     return Dataset(data=list(records), transform=transforms)
+
+
+def _seed_worker(worker_id: int) -> None:
+    """Seed Python/NumPy RNGs in DataLoader workers from the loader seed.
+
+    MONAI random transforms are seeded explicitly via ``set_random_state``; this
+    helper keeps any transform that relies on the global RNG reproducible too.
+    """
+    import random
+
+    import numpy as np
+    import torch
+
+    worker_seed = torch.initial_seed() % (2**32)
+    np.random.seed(worker_seed)
+    random.seed(worker_seed)
 
 
 def build_dataloader(
@@ -303,6 +319,7 @@ def build_dataloader(
         modalities=modalities,
         num_samples=num_samples,
         cache_rate=cache_rate,
+        seed=seed,
     )
     generator = None
     try:
@@ -321,6 +338,7 @@ def build_dataloader(
         shuffle=bool(train),
         num_workers=int(num_workers),
         generator=generator,
+        worker_init_fn=_seed_worker if int(num_workers) > 0 else None,
     )
 
 
