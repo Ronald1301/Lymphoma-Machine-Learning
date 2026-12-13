@@ -44,7 +44,8 @@ Si usamos estos datos en el informe o en cualquier entrega, citamos:
 ## Qué descarga T07
 
 - **Fuente:** IDC (`idc-index`), colección `fdg_pet_ct_lesions`, modalidades `PT`, `CT` y `SEG`.
-- **Alcance:** muestra estratificada de 60 pacientes (semilla 42, `data/sample_ids.csv`): 48 linfoma y 12 negativos. Melanoma y cáncer de pulmón no se descargan porque el plan experimental entrena solo con linfoma y los negativos se reservan para medir falsos positivos.
+- **Alcance:** muestra estratificada de 180 pacientes (semilla 42, `data/sample_ids.csv`): 144 linfoma (todos los disponibles) y 36 negativos. Se conservaron los 60 estudios de la muestra inicial y se completó con 96 linfomas y 24 negativos. Melanoma y cáncer de pulmón no se descargan porque el plan experimental entrena solo con linfoma y los negativos se reservan para medir falsos positivos.
+- **Estado:** la descarga se ejecuta por lotes desde `notebooks/t07_download_sample.ipynb` (reanudable) y regenera `data/manifest.csv` con las 180 filas.
 - **Formato:** DICOM → conversión a NIfTI con el script oficial `lab-midas/TCIA_processing` (`tcia_dicom_to_nifti.py`) para obtener `SUV.nii.gz`, `CTres.nii.gz` y `SEG.nii.gz` (estructura del contrato).
 - **Salidas versionadas:** `data/sample_ids.csv`, `data/manifest.csv`, scripts y notebook. Nunca imágenes.
 

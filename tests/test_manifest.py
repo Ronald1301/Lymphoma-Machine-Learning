@@ -211,3 +211,30 @@ def test_write_manifest_boolean_format(tmp_path: Path):
     assert "false" in text
     reread = pd.read_csv(out, dtype=str)
     assert list(reread.columns) == list(MANIFEST_COLUMNS)
+
+
+def test_write_manifest_accepts_string_booleans(tmp_path: Path):
+    frame = pd.DataFrame(
+        [
+            {
+                "patient_id": "p",
+                "study_id": "p_1",
+                "diagnosis": "lymphoma",
+                "date": "2001-01-01",
+                "pet_path": "",
+                "ct_path": "",
+                "mask_path": "",
+                "suv_available": "true",
+                "n_lesions": "3",
+                "tmtv_ml": "12.5",
+                "include": "false",
+                "exclude_reason": "manual",
+            }
+        ],
+        columns=list(MANIFEST_COLUMNS),
+    )
+    out = tmp_path / "manifest.csv"
+    write_manifest(frame, out)
+    reread = pd.read_csv(out, dtype=str)
+    assert reread.loc[0, "suv_available"] == "true"
+    assert reread.loc[0, "include"] == "false"
