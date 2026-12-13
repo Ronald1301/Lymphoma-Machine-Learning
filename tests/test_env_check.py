@@ -43,6 +43,21 @@ def test_compare_pins_detects_missing_package():
     assert problems == ["monai: no está instalado (fijado 1.6.1)"]
 
 
+@pytest.mark.parametrize("platform_name", ["windows", "macos", "linux"])
+def test_check_accelerator_allows_local_cpu(platform_name):
+    assert env_check.check_accelerator(platform_name, {"cuda_available": False}) == []
+
+
+@pytest.mark.parametrize("platform_name", ["kaggle", "colab"])
+def test_check_accelerator_requires_cuda_in_cloud(platform_name):
+    assert env_check.check_accelerator(
+        platform_name, {"cuda_available": False}
+    ) == [
+        f"cuda: GPU no disponible en {platform_name}; activa el acelerador CUDA de la sesión"
+    ]
+    assert env_check.check_accelerator(platform_name, {"cuda_available": True}) == []
+
+
 @pytest.mark.parametrize(
     ("actual", "expected", "n_problems"),
     [("3.12.16", "3.12.16", 0), ("3.12.9", "3.12.16", 0), ("3.13.1", "3.12.16", 1), ("3.11.9", "3.12.16", 1)],
