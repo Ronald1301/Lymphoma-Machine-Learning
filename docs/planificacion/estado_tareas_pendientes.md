@@ -18,7 +18,7 @@ Los issues abiertos no se consideran completos por inferencia. Antes de cerrarlo
 | Acuerdo | Quién participa | Qué debe quedar escrito | Desbloquea |
 |---|---|---|---|
 | Cohorte final: muestra del proyecto (48 pacientes de linfoma) o catálogo filtrado (144 pacientes) | Los cuatro; coordina Ronald | Fuente y lista de IDs que efectivamente se procesará; conteo distinto de pacientes/estudios; criterio basal y exclusiones | T10 y luego T11; también dimensiona T24 y los entrenamientos |
-| Esquema de partición | Los cuatro, después del acuerdo de cohorte | Con menos de 120 pacientes: 5-fold CV de desarrollo + hold-out mínimo de test; con 120 o más: 70/15/15. Para 5-fold: hold-out, reparto de folds y reducción de épocas/pasos | T10 y T11 |
+| Esquema de partición | Los cuatro, después del acuerdo de cohorte | **Superado por T10:** 5-fold CV + hold-out de test del 15 % (ver [`decisiones.md`](../decisiones.md#t10--esquema-de-partición)). Sigue por confirmar el reparto de folds y la reducción de épocas. ~~Con menos de 120 pacientes: 5-fold CV; con 120 o más: 70/15/15~~ | T10 y T11 |
 | Metadatos con fecha ausente o basalidad dudosa | Dylan (T07) + Abel (T08), revisión de Ronald | Si se excluye, se conserva como no determinable o se resuelve manualmente; razón trazable por estudio | Cierre fiable de T08/T09 y manifiesto final |
 | Rejilla de cálculo de métricas | Productores de datos y métricas: Agustín, Ronald, Dylan y Abel | Métricas en la rejilla procesada de 3 mm o predicción vuelta a la rejilla original; mantener `suv.nii.gz` original para TMTV | T20–T22 y contrato de resultados |
 | Criterio de mejor checkpoint | Ronald y Dylan (T18), acuerdo antes de entrenar | Fórmula Dice con penalización FPV/FNV, frecuencia de validación, paciencia y métrica que se maximiza | T18, T24 y T25/T26 |
@@ -26,6 +26,8 @@ Los issues abiertos no se consideran completos por inferencia. Antes de cerrarlo
 | Alcance/fecha con el profesor | Ronald y Agustín | Respuesta o constancia de que aún está pendiente; fecha estimada no se presenta como confirmada | Cierre de T06 y comunicación del alcance |
 
 ### Discrepancia de conteos para T10
+
+> **Superado por T10 (2026-12-13).** El PR #79 amplió la muestra y `data/manifest.csv` ya contiene los 144 pacientes con linfoma. El esquema es 5-fold y no depende del umbral de 120. Se conserva el texto original como registro.
 
 El sample disponible contiene 60 pacientes: 48 con diagnóstico de linfoma y 12 negativos. El catálogo filtrado contiene 144 pacientes con linfoma. Son cohortes distintas; **no se debe elegir el umbral de 120 usando el catálogo si el entrenamiento se hará solo con el sample**. El conteo que determina el split debe salir del manifiesto final que pasará QC y se incluirá en el estudio. No crear ni modificar `data/splits/splits.json` antes de esa decisión y de T11.
 
