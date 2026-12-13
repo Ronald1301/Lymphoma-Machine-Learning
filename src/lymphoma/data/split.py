@@ -7,7 +7,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Mapping
+import math
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -38,8 +39,14 @@ def load_split_config(path: Path) -> SplitConfig:
     return SplitConfig(**values)
 
 
-def load_cohort(manifest_path: Path, diagnoses: tuple[str, ...]) -> pd.DataFrame:
-    """Estudios incluidos del manifiesto con alguno de los diagnósticos pedidos."""
+def load_cohort(
+    manifest_path: Path, diagnoses: tuple[str, ...], *, with_excluded: bool = False
+) -> pd.DataFrame:
+    """Estudios incluidos del manifiesto con alguno de los diagnósticos pedidos.
+
+    Con ``with_excluded`` añade los que tienen ``include = false``. Sirve para
+    comparar con un split ya congelado, que no cambia al excluir un estudio.
+    """
     data = pd.read_csv(
         manifest_path,
         dtype={"patient_id": "string", "study_id": "string", "include": "string"},
@@ -53,9 +60,9 @@ def load_cohort(manifest_path: Path, diagnoses: tuple[str, ...]) -> pd.DataFrame
     if invalid.any():
         raise ValueError(f"Valores de include no válidos: {sorted(include[invalid].fillna('').unique())}")
 
-    cohort = data[include.eq("true") & data["diagnosis"].isin(diagnoses)]
+    cohort = data[(include.eq("true") | with_excluded) & data["diagnosis"].isin(diagnoses)]
     if cohort.empty:
-        raise ValueError(f"No hay estudios incluidos con diagnóstico {list(diagnoses)}")
+        raise ValueError(f"No hay estudios con diagnóstico {list(diagnoses)}")
     if cohort["patient_id"].isna().any():
         raise ValueError("Hay estudios sin patient_id")
     incomplete = cohort[cohort[["n_lesions", "tmtv_ml"]].isna().any(axis=1)]
@@ -69,14 +76,20 @@ def load_cohort(manifest_path: Path, diagnoses: tuple[str, ...]) -> pd.DataFrame
 def patient_table(studies: pd.DataFrame) -> pd.DataFrame:
     """Una fila por paciente, ordenada por ID para no depender del orden del CSV.
 
-    Con varios estudios se usa el de mayor carga tumoral, que es el que define
-    el estrato del paciente.
+    Con varios estudios, ``n_lesions`` y ``tmtv_ml`` son los del estudio de mayor
+    TMTV, que es el que define el estrato del paciente.
     """
-    return (
-        studies.groupby("patient_id")
-        .agg(n_studies=("study_id", "size"), n_lesions=("n_lesions", "max"), tmtv_ml=("tmtv_ml", "max"))
-        .sort_index()
-    )
+    ordered = studies.sort_values(["patient_id", "study_id"]).reset_index(drop=True)
+    groups = ordered.groupby("patient_id")
+    patients = ordered.loc[groups["tmtv_ml"].idxmax()].set_index("patient_id")
+    patients["n_studies"] = groups.size()
+    return patients[["n_studies", "n_lesions", "tmtv_ml"]].sort_index()
+
+
+def cohort_hash(patient_ids: Iterable[str]) -> str:
+    """SHA-256 de los IDs sin repetir, ordenados y con uno por línea."""
+    content = "".join(f"{patient}\n" for patient in sorted(set(patient_ids)))
+    return hashlib.sha256(content.encode("utf-8")).hexdigest()
 
 
 def assign_strata(patients: pd.DataFrame, tmtv_bins: int) -> pd.Series:
@@ -95,7 +108,7 @@ def make_splits(patients: pd.DataFrame, config: SplitConfig) -> dict[str, Any]:
     strata = assign_strata(patients, config.tmtv_bins)
     develop, test = train_test_split(
         ids,
-        test_size=round(len(ids) * config.test_fraction),
+        test_size=math.floor(len(ids) * config.test_fraction + 0.5),  # redondeo habitual
         random_state=config.seed,
         stratify=strata,
     )

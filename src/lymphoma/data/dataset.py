@@ -1,7 +1,7 @@
 """MONAI dataset/dataloader for lymphoma PET/CT lesion segmentation (T15).
 
 Builds training/validation datasets from the project contracts:
-- manifest: ``data/manifest_lymphoma.csv``
+- manifest: ``data/manifest.csv``
 - split: ``data/splits/splits.json`` (patient-level, no leakage)
 - processed volumes: ``data/processed/<study_id>/{pet,ct,mask,suv}.nii.gz``
 """
@@ -353,7 +353,7 @@ def build_dataloaders_from_config(
     data_cfg = config.get("data", {})
     training_cfg = config.get("training", {})
 
-    manifest_path = root / str(data_cfg.get("manifest", "data/manifest_lymphoma.csv"))
+    manifest_path = root / str(data_cfg.get("manifest", "data/manifest.csv"))
     splits_path = root / str(data_cfg.get("splits", "data/splits/splits.json"))
     processed_dir = data_cfg.get("processed_dir", "data/processed")
     modalities = data_cfg.get("modalities", ["pet", "ct"])

@@ -8,7 +8,7 @@ Tarea: T03 (#5). Parte del borrador de `docs/planificacion/roadmap_pipeline.md` 
 
 | Contrato | Ruta | Lo produce | Lo consume |
 |---|---|---|---|
-| [Manifiesto](#1-manifestcsv) | `data/manifest.csv`, `data/manifest_lymphoma.csv` | T07 (Dylan), T08–T09 (Abel) | T11, T12–T14, T15 |
+| [Manifiesto](#1-manifestcsv) | `data/manifest.csv` | T07 (Dylan), T08–T09 (Abel) | T11, T12–T14, T15 |
 | [Split](#2-splitsjson) | `data/splits/splits.json` | T11 (Agustin) | T15, T18, T19, T36 |
 | [Volúmenes procesados](#3-volúmenes-procesados) | `data/processed/<study_id>/` | T12 (Abel), T13 (Dylan), T14 (Abel) | T15, T19, T20–T22 |
 | [Predicciones](#4-predicciones) | `results/<exp>/pred/<study_id>.nii.gz` | T19 (Dylan) | T20–T22, T37–T41 |
@@ -29,7 +29,7 @@ Tarea: T03 (#5). Parte del borrador de `docs/planificacion/roadmap_pipeline.md` 
 
 ## 1. `manifest.csv`
 
-Una fila por estudio. `data/manifest.csv` contiene todos los estudios descargados; `data/manifest_lymphoma.csv` tiene las mismas columnas y solo los estudios de linfoma, con `include` y `exclude_reason` actualizados por el filtrado (T08) y el control de calidad (T09).
+Una fila por estudio. `data/manifest.csv` es el **único manifiesto del proyecto**: contiene todos los estudios descargados, de linfoma (`diagnosis = lymphoma`) y negativos (`diagnosis = negative`). El control de calidad (T09) registra ahí las exclusiones, en `include` y `exclude_reason`. `results/manifest_lymphoma.csv` es la salida del filtrado de metadatos (T08), con otras columnas: sirve como registro y no la lee el entrenamiento.
 
 | Columna | Tipo | Descripción |
 |---|---|---|
@@ -79,7 +79,8 @@ Partición por **paciente**, nunca por estudio (regla 1). Se genera una vez con 
 }
 ```
 
-- Los estudios de cada conjunto se obtienen cruzando los `patient_id` con `manifest_lymphoma.csv` y quedándose con las filas con `include = true`.
+- Los estudios de cada conjunto se obtienen cruzando los `patient_id` con `data/manifest.csv` y quedándose con las filas con `include = true`.
+- Los controles negativos no están en `splits.json`. Son los pacientes con `diagnosis = negative` del manifiesto; la lista está fijada por su hash en `docs/reproducibilidad/split.md`.
 
 ## 3. Volúmenes procesados
 
@@ -152,7 +153,7 @@ experiment: baseline_petct      # nombre único; da nombre a results/<exp>/ y ch
 seed: 42
 
 data:
-  manifest: data/manifest_lymphoma.csv
+  manifest: data/manifest.csv
   splits: data/splits/splits.json
   processed_dir: data/processed
   fold: null                    # 0-4 en modo 5fold; null en holdout
@@ -218,4 +219,4 @@ Cada integrante confirma la parte que va a producir:
 - [ ] Ronald: métricas de TMTV, configuración del modelo y del entrenamiento.
 - [ ] Agustin: `splits.json`, métricas de vóxel y de lesión.
 - [ ] Dylan: `manifest.csv`, CT y geometría de los volúmenes procesados, predicciones.
-- [ ] Abel: `manifest_lymphoma.csv`, PET de los volúmenes procesados, entradas de la estadística.
+- [ ] Abel: exclusiones en `manifest.csv`, PET de los volúmenes procesados, entradas de la estadística.

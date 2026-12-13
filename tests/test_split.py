@@ -9,21 +9,26 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
+import yaml
 
 from lymphoma.data.split import (
     NO_LESION_STRATUM,
     assign_strata,
+    cohort_hash,
     load_cohort,
     load_split_config,
     make_splits,
     patient_table,
+    summarize_splits,
     validate_splits,
     write_frozen,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = load_split_config(ROOT / "configs" / "split.yaml")
+MANIFEST = ROOT / "data" / "manifest.csv"
 FROZEN = ROOT / "data" / "splits" / "splits.json"
+NEGATIVES_SHA256 = "5191f588bbfe06a618bd1a906363b87dfe90f4cae3c7734f5817b0a14fdf0821"
 FROZEN_SHA256 = "07a8b79e8db694c4a28955a321c1d4519c1da285250b71865fad0f0e1b883440"
 
 
@@ -87,6 +92,18 @@ def test_all_studies_of_a_patient_stay_together():
     validate_splits(make_splits(patients, CONFIG), list(patients.index))
 
 
+def test_patient_row_comes_from_the_study_with_highest_tmtv():
+    frame = _manifest(1).loc[[0, 0]].reset_index(drop=True)
+    frame["study_id"] = ["a", "b"]
+    frame["n_lesions"], frame["tmtv_ml"] = [9, 2], [10.0, 80.0]
+    row = patient_table(frame).loc["PETCT_0000"]
+    assert (row["n_studies"], row["n_lesions"], row["tmtv_ml"]) == (2, 2, 80.0)
+
+
+def test_test_size_rounds_half_up():
+    assert len(make_splits(_patients(30), CONFIG)["test"]) == 5  # 30 x 0,15 = 4,5
+
+
 def test_split_is_deterministic_and_independent_of_row_order():
     frame = _manifest(144)
     expected = make_splits(patient_table(frame), CONFIG)
@@ -115,6 +132,8 @@ def test_load_cohort_filters_excluded_and_other_diagnoses(tmp_path: Path):
     frame.loc[0, "include"] = "false"
     cohort = load_cohort(_write(frame, tmp_path / "m.csv"), ("lymphoma",))
     assert cohort["patient_id"].tolist() == [f"PETCT_{i:04d}" for i in range(1, 5)]
+    everyone = load_cohort(tmp_path / "m.csv", ("lymphoma",), with_excluded=True)
+    assert len(everyone) == 5
 
 
 @pytest.mark.parametrize(
@@ -178,3 +197,33 @@ def test_frozen_split_has_no_leakage():
 
 def test_frozen_split_is_unchanged():
     assert hashlib.sha256(FROZEN.read_bytes()).hexdigest() == FROZEN_SHA256
+
+
+def test_frozen_split_matches_the_manifest_cohort():
+    # Sin filtrar por include: excluir un estudio no cambia el split congelado.
+    cohort = load_cohort(MANIFEST, CONFIG.diagnoses, with_excluded=True)
+    expected = sorted(set(cohort["patient_id"]))
+    assert len(expected) == 144
+    validate_splits(json.loads(FROZEN.read_text(encoding="utf-8")), expected)
+
+
+def test_split_summary_matches_the_frozen_split():
+    patients = patient_table(load_cohort(MANIFEST, CONFIG.diagnoses, with_excluded=True))
+    splits = json.loads(FROZEN.read_text(encoding="utf-8"))
+    saved = pd.read_csv(ROOT / "results" / "split_summary.csv")
+    pd.testing.assert_frame_equal(saved, summarize_splits(splits, patients), check_dtype=False)
+
+
+def test_negative_controls_are_frozen_and_outside_the_split():
+    negatives = set(load_cohort(MANIFEST, ("negative",), with_excluded=True)["patient_id"])
+    assert len(negatives) == 36
+    assert cohort_hash(negatives) == NEGATIVES_SHA256
+    splits = json.loads(FROZEN.read_text(encoding="utf-8"))
+    fold = splits["folds"]["0"]
+    assert negatives.isdisjoint([*fold["train"], *fold["val"], *splits["test"]])
+
+
+@pytest.mark.parametrize("name", ["baseline_petct", "baseline_petonly"])
+def test_experiment_configs_point_to_existing_files(name: str):
+    data = yaml.safe_load((ROOT / "configs" / f"{name}.yaml").read_text(encoding="utf-8"))["data"]
+    assert (ROOT / data["manifest"]).is_file() and (ROOT / data["splits"]).is_file()
