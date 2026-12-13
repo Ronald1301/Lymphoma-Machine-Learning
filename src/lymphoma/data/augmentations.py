@@ -23,6 +23,33 @@ class AugmentationConfig:
     noise_std: float
 
 
+class RandomMultiply(tio.IntensityTransform):
+    """Multiply included images by an independently sampled intensity factor."""
+
+    def __init__(
+        self,
+        multiplication_range: tuple[float, float] = (0.9, 1.1),
+        **kwargs: object,
+    ) -> None:
+        super().__init__(**kwargs)
+        if (
+            len(multiplication_range) != 2
+            or multiplication_range[0] <= 0
+            or multiplication_range[0] > multiplication_range[1]
+        ):
+            raise ValueError(
+                "multiplication_range must contain two ordered positive values."
+            )
+        self.multiplication_range = multiplication_range
+
+    def apply_transform(self, subject: tio.Subject) -> tio.Subject:
+        """Scale only images selected by the transform's include/exclude filters."""
+        for image in self.get_images(subject):
+            factor = torch.empty(1).uniform_(*self.multiplication_range).item()
+            image.set_data(image.data * factor)
+        return subject
+
+
 def load_augmentation_config(
     config_path: Path | None = None,
 ) -> AugmentationConfig:
@@ -117,7 +144,7 @@ def build_augmentation_transform(
                 label_interpolation="nearest",
                 p=config.rotation_probability,
             ),
-            tio.RandomMultiply(
+            RandomMultiply(
                 multiplication_range=config.pet_scale_range,
                 include=("pet",),
             ),
