@@ -33,6 +33,8 @@ training:
   loss:
     dice: 0.5
     bce: 0.5
+    smooth: 1.0
+    batch_dice: false
   amp: true
   checkpoint_dir: checkpoints/baseline_petonly
   resume: true

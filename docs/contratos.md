@@ -174,7 +174,7 @@ training:
   optimizer: adamw
   lr: 1.0e-4
   weight_decay: 1.0e-5
-  loss: {dice: 0.5, bce: 0.5}
+  loss: {dice: 0.5, bce: 0.5, smooth: 1.0, batch_dice: false}
   amp: true
   checkpoint_dir: checkpoints/baseline_petct
   resume: true
