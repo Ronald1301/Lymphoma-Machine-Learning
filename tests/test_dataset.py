@@ -149,9 +149,9 @@ def test_build_study_records_uses_contract_processed_layout(tmp_path: Path):
     assert len(records) == 3
     assert records[0]["patient_id"] == "P001"
     assert records[0]["study_id"] == "P001_01"
-    assert records[0]["pet"].endswith("P001_01/pet.nii.gz")
-    assert records[0]["ct"].endswith("P001_01/ct.nii.gz")
-    assert records[0]["mask"].endswith("P001_01/mask.nii.gz")
+    assert Path(records[0]["pet"]) == processed_dir / "P001_01" / "pet.nii.gz"
+    assert Path(records[0]["ct"]) == processed_dir / "P001_01" / "ct.nii.gz"
+    assert Path(records[0]["mask"]) == processed_dir / "P001_01" / "mask.nii.gz"
     assert Path(records[0]["pet"]).is_file()
     # no leakage: val/test-only patient not present
     assert all(r["patient_id"] in {"P001", "P002", "P003"} for r in records)
