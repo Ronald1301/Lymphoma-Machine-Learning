@@ -42,9 +42,26 @@ Ronald estima que la fecha de entrega será a principios de enero. Es una estima
 3. **Test:** 22 pacientes (15 %), fuera de los cinco folds. Se usa una sola vez, en T36.
 4. **Desarrollo:** los otros 122 pacientes, en 5 folds. Cada uno está en validación exactamente una vez.
 5. **Estratificación:** por presencia de lesión y cuartiles de TMTV, con semilla 42.
-6. **Controles negativos:** los 36 pacientes sin lesiones no entran en `splits.json`. Se reservan para medir falsos positivos aparte, porque su Dice no está definido.
+6. **Controles negativos:** los 36 pacientes sin lesiones quedan fuera de los folds y del test. Ver [más abajo](#por-qué-los-negativos-no-se-entrenan).
 
 Esta decisión sustituye a la regla anterior, que fijaba 70/15/15 con 120 pacientes o más. Se actualizan con ella `AGENTS.md`, `docs/contratos.md` y el plan experimental.
+
+### Por qué 5-fold y no 70/15/15
+
+Con 144 pacientes, la regla anterior daba 100 de entrenamiento, 22 de validación y 22 de test. El test tiene el mismo tamaño en los dos esquemas. Lo que cambia es el desarrollo:
+
+- **Validación con más pacientes.** Cada uno de los 122 se valida una vez, con un modelo que no lo vio al entrenar. Las decisiones de validación se apoyan en 122 pacientes y no en 22, muy pocos para una carga tumoral tan variable.
+- **Comparaciones pareadas.** Todas las configuraciones se evalúan sobre los mismos 122 pacientes y con los mismos folds.
+- **Menos dependencia de una partición.** Se puede informar la variación entre folds. Los cinco modelos comparten datos de entrenamiento, así que no equivalen a cinco repeticiones independientes.
+- **Sin perder entrenamiento.** Cada modelo entrena con 97–98 pacientes, casi los mismos que los 100 de 70/15/15.
+
+El coste es entrenar cinco veces cada configuración.
+
+### Por qué los negativos no se entrenan
+
+- **Cohorte independiente.** Los 36 negativos sirven para medir falsos positivos en pacientes sin lesiones. Por eso no se usan para entrenar ni para elegir el umbral o el postprocesado. Se informan aparte, porque su Dice no está definido.
+- **El modelo sí ve tejido sano.** El 40 % de los parches de entrenamiento son negativos y salen de los pacientes con linfoma.
+- **Limitación.** El modelo no aprende de ningún paciente sin enfermedad, así que es esperable que marque más falsos positivos que uno entrenado también con negativos. El resultado se interpreta como una cota superior esperable, no demostrada: para comprobarlo habría que entrenar esa variante.
 
 ### Cohorte
 
