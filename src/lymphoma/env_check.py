@@ -163,6 +163,18 @@ def torch_info() -> dict[str, Any]:
     return info
 
 
+def check_accelerator(
+    platform_name: str, torch_details: dict[str, Any] | None
+) -> list[str]:
+    """Exige CUDA en Kaggle/Colab; permite CPU en los equipos locales."""
+    if platform_name in {"kaggle", "colab"} and torch_details is not None:
+        if not torch_details.get("cuda_available", False):
+            return [
+                f"cuda: GPU no disponible en {platform_name}; activa el acelerador CUDA de la sesión"
+            ]
+    return []
+
+
 def collect_env(
     pyproject: Path = PYPROJECT, python_version_file: Path = PYTHON_VERSION_FILE
 ) -> dict[str, Any]:
@@ -172,15 +184,17 @@ def collect_env(
     expected_python = python_version_file.read_text(encoding="utf-8").strip()
     actual_python = platform.python_version()
 
+    platform_name = detect_platform()
     problems = check_python(actual_python, expected_python)
     problems += compare_pins(installed, pins)
     torch_details = torch_info() if installed.get("torch") else None
     if torch_details and torch_details.get("gpu_smoke_test", "ok") != "ok":
         problems.append(f"gpu: {torch_details['gpu_smoke_test']}")
+    problems += check_accelerator(platform_name, torch_details)
 
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "platform": detect_platform(),
+        "platform": platform_name,
         "os": platform.platform(),
         "machine": platform.machine(),
         "python": actual_python,
@@ -205,8 +219,12 @@ def print_summary(env: dict[str, Any]) -> None:
             f"GPU:        {torch_details['gpu_name']} ({torch_details['compute_capability']}), "
             f"CUDA {torch_details['cuda_build']}, prueba: {torch_details['gpu_smoke_test']}"
         )
+    elif torch_details.get("mps_available"):
+        print("GPU:        CUDA no disponible; Apple MPS disponible")
+    elif env["platform"] in {"kaggle", "colab"}:
+        print(f"GPU:        CUDA no disponible (requerida en {env['platform']})")
     else:
-        print("GPU:        no disponible (CPU)")
+        print("GPU:        CUDA no disponible (modo CPU permitido en esta plataforma)")
     if env["problems"]:
         print("PROBLEMAS:")
         for problem in env["problems"]:

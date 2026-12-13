@@ -1,0 +1,9 @@
+# Parámetros de preprocesado T13 (geometría y normalización).
+# Los usa scripts/preprocess_study.py; los valores deben coincidir con
+# docs/contratos.md §3.
+preprocessing:
+  target_spacing_mm: 3.0
+  body_threshold_hu: -300.0
+  margin_voxels: 4
+  pet_lower_percentile: 1.0
+  pet_upper_percentile: 99.0
