@@ -68,7 +68,7 @@ Partición por **paciente**, nunca por estudio (regla 1). Se genera una vez con 
 }
 ```
 
-- `mode`: `holdout` (70/15/15, con 120 pacientes o más) o `5fold` (con menos de 120). Lo decide T10.
+- `mode`: `5fold`, decidido en T10 (ver `docs/decisiones.md`). El formato también admite `holdout`, que el proyecto no usa.
 - `train`, `val`, `test`: listas de `patient_id`. Ningún paciente aparece en dos listas.
 - **(propuesta)** En modo `5fold`, `test` contiene el hold-out de test; `train` y `val` quedan vacías, y `folds` tiene una entrada por fold:
 

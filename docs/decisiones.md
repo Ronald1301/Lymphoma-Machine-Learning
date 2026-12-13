@@ -28,3 +28,41 @@ Ronald estima que la fecha de entrega será a principios de enero. Es una estima
 - [ ] Validar las hipótesis H1–H4, incluida la opcionalidad de H3.
 - [ ] Confirmar fecha de entrega (la estimación actual es principios de enero) y formato del informe.
 - [ ] Registrar aquí la respuesta y la fecha de confirmación.
+
+## T10 — Esquema de partición
+
+**Estado:** acordado, según comunicó Agustin el 2026-12-13. Cada integrante lo confirma en el PR o en el issue #17.
+**Responsables:** Ronald, Agustin, Dylan y Abel.
+**Desbloquea:** T11 (#22).
+
+### Decisión
+
+1. **Esquema:** validación cruzada por paciente con k = 5 (`mode: 5fold`), más un hold-out de test.
+2. **Cohorte:** los 144 pacientes con linfoma de `data/manifest.csv`, con un estudio basal por paciente.
+3. **Test:** 22 pacientes (15 %), fuera de los cinco folds. Se usa una sola vez, en T36.
+4. **Desarrollo:** los otros 122 pacientes, en 5 folds. Cada uno está en validación exactamente una vez.
+5. **Estratificación:** por presencia de lesión y cuartiles de TMTV, con semilla 42.
+6. **Controles negativos:** los 36 pacientes sin lesiones no entran en `splits.json`. Se reservan para medir falsos positivos aparte, porque su Dice no está definido.
+
+Esta decisión sustituye a la regla anterior, que fijaba 70/15/15 con 120 pacientes o más. Se actualizan con ella `AGENTS.md`, `docs/contratos.md` y el plan experimental.
+
+### Cohorte
+
+- Los 144 pacientes son los mismos que `results/manifest_lymphoma.csv` (T08): no queda ningún paciente con linfoma fuera.
+- Todos tienen máscara con lesiones, y volumen y fecha registrados en el manifiesto.
+- Con 22 pacientes en test se supera el mínimo de 20 de la regla 6, pero por poco: si se excluyen tres o más pacientes de test, los resultados pasan a ser exploratorios.
+
+### Coste y reparto (propuesta, por confirmar)
+
+Cada configuración se entrena cinco veces. Baseline PET+CT, PET-only y desalineación suman 15 entrenamientos en lugar de 3.
+
+- **Presupuesto por fold:** máximo de 100 épocas en lugar de 250, igual para todos los folds y todas las configuraciones comparadas.
+- **Reparto:** fold 0 Ronald, fold 1 Agustin, fold 2 Dylan, fold 3 Abel y fold 4 quien tenga cuota de GPU libre.
+
+Cambiar estos dos puntos no afecta a `splits.json`.
+
+### Pendiente
+
+- [ ] Control de calidad (T09) ejecutado sobre los 144 pacientes, con `results/qc_report.md` versionado. El issue #16 está cerrado, pero el informe no está en el repositorio.
+
+Si el control de calidad descarta un estudio, se marca con `include = false` en el manifiesto y `splits.json` no se toca.
