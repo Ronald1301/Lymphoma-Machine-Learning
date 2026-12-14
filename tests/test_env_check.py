@@ -73,7 +73,14 @@ def test_repo_dependencies_are_all_pinned():
 
 def test_installed_environment_matches_pins():
     env = collect_env()
-    assert env["problems"] == []
+    problems = env["problems"]
+    if env["platform"] in {"kaggle", "colab"} and not env["torch"]["cuda_available"]:
+        problems = [
+            problem
+            for problem in problems
+            if not problem.startswith("cuda: GPU no disponible en ")
+        ]
+    assert problems == []
     assert env["torch"]["version"].startswith(env["pinned"]["torch"])
 
 
