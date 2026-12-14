@@ -89,7 +89,7 @@ flowchart TD
 | # | Etapa | Entrada | Salida | Dónde vive |
 |---|---|---|---|---|
 | 1 | Adquisición | TCIA / NIfTI de autoPET | `data/raw/` + `data/manifest.csv` | `scripts/download_data.py` |
-| 2 | Selección y QC | manifiesto + metadatos | `data/manifest_lymphoma.csv`, `results/qc_report.md` | `src/lymphoma/data/qc.py` |
+| 2 | Selección y QC | manifiesto + metadatos | `data/manifest.csv`, `results/qc_report.md` | `src/lymphoma/data/qc.py` |
 | 3 | Split | manifiesto de linfoma | `data/splits/splits.json` (congelado) | `src/lymphoma/data/split.py` |
 | 4 | Preprocesado | NIfTI crudos | `data/processed/<id>/{pet,ct,mask}.nii.gz` | `src/lymphoma/data/preprocess.py` |
 | 5 | Entrenamiento | procesados + `splits.json` + config | `checkpoints/<exp>/best.pt`, `results/<exp>/train_log.csv` | `src/lymphoma/training/train.py` |
@@ -286,7 +286,9 @@ Detectar estudios inutilizables antes de entrenar.
 
 Reunión corta de los cuatro: el esquema depende de cuántos pacientes de linfoma haya de verdad.
 
-- [ ] Menos de 120 pacientes: 5-fold CV para desarrollo + hold-out mínimo de test; 120 o más: 70/15/15
+> **Regla superada por T10 (2026-12-13):** se usa 5-fold CV + hold-out de test del 15 % con los 144 pacientes. Ver [`docs/decisiones.md`](../decisiones.md#t10--esquema-de-partición).
+
+- [ ] ~~Menos de 120 pacientes: 5-fold CV para desarrollo + hold-out mínimo de test; 120 o más: 70/15/15~~
 - [ ] Si se elige 5-fold: acordar cómo se reducen épocas/pasos y cómo se reparten los folds entre los cuatro
 - [ ] Decisión documentada en docs/decisiones.md
 

@@ -2,10 +2,10 @@ experiment: baseline_petct
 seed: 42
 
 data:
-  manifest: data/manifest_lymphoma.csv
+  manifest: data/manifest.csv
   splits: data/splits/splits.json
   processed_dir: data/processed
-  fold: null
+  fold: null  # obligatorio para entrenar: 0-4
   modalities: [pet, ct]
 
 model:

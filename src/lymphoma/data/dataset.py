@@ -1,7 +1,7 @@
 """MONAI dataset/dataloader for lymphoma PET/CT lesion segmentation (T15).
 
 Builds training/validation datasets from the project contracts:
-- manifest: ``data/manifest_lymphoma.csv``
+- manifest: ``data/manifest.csv``
 - split: ``data/splits/splits.json`` (patient-level, no leakage)
 - processed volumes: ``data/processed/<study_id>/{pet,ct,mask,suv}.nii.gz``
 """
@@ -23,6 +23,8 @@ from monai.transforms import (
     RandCropByPosNegLabeld,
     SpatialPadd,
 )
+
+from lymphoma.data.augmentations import build_augmentation_transform
 
 DEFAULT_SEED = 42
 
@@ -227,8 +229,12 @@ def build_transforms(
         LoadImaged(keys=keys, image_only=True, allow_missing_keys=allow_missing_keys),
         EnsureChannelFirstd(keys=keys, allow_missing_keys=allow_missing_keys),
         EnsureTyped(keys=keys, dtype="float32", allow_missing_keys=allow_missing_keys),
-        ConcatItemsd(keys=image_keys, name="image", dim=0),
     ]
+
+    if train:
+        transforms.append(build_augmentation_transform(modalities=image_keys))
+
+    transforms.append(ConcatItemsd(keys=image_keys, name="image", dim=0))
 
     if train:
         # Ensure volumes can yield fixed-size patches for batching.
@@ -353,7 +359,7 @@ def build_dataloaders_from_config(
     data_cfg = config.get("data", {})
     training_cfg = config.get("training", {})
 
-    manifest_path = root / str(data_cfg.get("manifest", "data/manifest_lymphoma.csv"))
+    manifest_path = root / str(data_cfg.get("manifest", "data/manifest.csv"))
     splits_path = root / str(data_cfg.get("splits", "data/splits/splits.json"))
     processed_dir = data_cfg.get("processed_dir", "data/processed")
     modalities = data_cfg.get("modalities", ["pet", "ct"])

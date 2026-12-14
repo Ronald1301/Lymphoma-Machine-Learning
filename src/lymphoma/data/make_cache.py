@@ -346,8 +346,8 @@ def main() -> None:
     parser.add_argument(
         "--manifest",
         type=Path,
-        default=root / "data" / "manifest_lymphoma.csv",
-        help="Filtered lymphoma CSV manifest.",
+        default=root / "data" / "manifest.csv",
+        help="Project CSV manifest.",
     )
     parser.add_argument(
         "--output-dir",
