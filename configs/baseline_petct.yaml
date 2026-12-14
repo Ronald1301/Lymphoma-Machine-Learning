@@ -1,5 +1,5 @@
 experiment: baseline_petct
-seed: 42
+seed: 13
 
 data:
   manifest: data/manifest.csv
