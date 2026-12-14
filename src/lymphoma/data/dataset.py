@@ -24,6 +24,8 @@ from monai.transforms import (
     SpatialPadd,
 )
 
+from lymphoma.data.augmentations import build_augmentation_transform
+
 DEFAULT_SEED = 42
 
 
@@ -227,8 +229,12 @@ def build_transforms(
         LoadImaged(keys=keys, image_only=True, allow_missing_keys=allow_missing_keys),
         EnsureChannelFirstd(keys=keys, allow_missing_keys=allow_missing_keys),
         EnsureTyped(keys=keys, dtype="float32", allow_missing_keys=allow_missing_keys),
-        ConcatItemsd(keys=image_keys, name="image", dim=0),
     ]
+
+    if train:
+        transforms.append(build_augmentation_transform(modalities=image_keys))
+
+    transforms.append(ConcatItemsd(keys=image_keys, name="image", dim=0))
 
     if train:
         # Ensure volumes can yield fixed-size patches for batching.
