@@ -7,6 +7,7 @@ import nibabel as nib
 import numpy as np
 import pandas as pd
 import pytest
+import yaml
 
 from lymphoma.evaluation.tmtv import (
     TMTVFilePair,
@@ -17,10 +18,24 @@ from lymphoma.evaluation.tmtv import (
     tmtv_metrics_from_files,
 )
 
+CONFIGS_DIR = Path(__file__).resolve().parents[1] / "configs"
+
 
 def _save_mask(path: Path, mask: np.ndarray, affine: np.ndarray) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     nib.save(nib.Nifti1Image(mask.astype(np.uint8), affine), str(path))
+
+
+@pytest.mark.parametrize("experiment", ["baseline_petct", "baseline_petonly"])
+def test_tmtv_bootstrap_settings_are_experiment_configured(experiment: str) -> None:
+    config_path = CONFIGS_DIR / f"{experiment}.yaml"
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+
+    assert config["seed"] == 42  # global training seed is unchanged
+    assert config["evaluation"] == {
+        "tmtv_bootstrap_replicates": 2000,
+        "tmtv_bootstrap_seed": 13,
+    }
 
 
 def test_calculate_tmtv_from_binary_voxels() -> None:

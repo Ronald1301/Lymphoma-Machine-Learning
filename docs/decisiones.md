@@ -95,5 +95,5 @@ Si el control de calidad descarta un estudio, se marca con `include = false` en 
 - Usar el estudio basal único por paciente fijado por T10. Los controles negativos se reportan aparte, siguiendo T20; su error relativo no está definido.
 - Para pacientes positivos, definir diferencia como predicción menos referencia, error absoluto como su magnitud y error relativo firmado como `(pred - ref) / ref`.
 - Reportar Bland–Altman como sesgo medio y límites `media ± 1,96 × SD`; ICC(A,1) como acuerdo absoluto de una medición; Spearman solo como complemento.
-- Calcular IC95% del ICC mediante bootstrap por paciente, semilla 42 y 2.000 réplicas. Al integrar el runner, fijar el número de réplicas en la configuración del experimento.
+- Calcular IC95% del ICC mediante bootstrap por paciente, semilla 13 y 2.000 réplicas. Esta semilla es exclusiva del bootstrap T22; la semilla global del entrenamiento se mantiene en 42. Ambas opciones se fijan en `evaluation` de cada config.
 - Guardar métricas por estudio en `metrics_per_patient.csv` (`patient_id`, `study_id`, `tmtv_ref_ml`, `tmtv_pred_ml`, errores absoluto y relativo); generar el resumen de acuerdo desde esos datos. Reservar el test para T36 y no elegir umbrales con él.
