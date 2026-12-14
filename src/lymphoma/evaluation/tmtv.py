@@ -4,9 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Literal
 
+import nibabel as nib
 import numpy as np
+import pandas as pd
 from numpy.typing import ArrayLike, NDArray
 from scipy import stats
 
@@ -36,6 +39,16 @@ class TMTVAgreement:
     n_patients: int
 
 
+@dataclass(frozen=True)
+class TMTVFilePair:
+    """Reference and prediction masks for one selected study per patient."""
+
+    patient_id: str
+    study_id: str
+    reference_path: Path
+    prediction_path: Path
+
+
 def calculate_tmtv_ml(mask: ArrayLike, voxel_volume_ml: float) -> float:
     """Return the volume of a binary mask in millilitres.
 
@@ -46,13 +59,130 @@ def calculate_tmtv_ml(mask: ArrayLike, voxel_volume_ml: float) -> float:
     if not np.isfinite(voxel_volume_ml) or voxel_volume_ml <= 0:
         raise ValueError("voxel_volume_ml must be finite and positive.")
     values = np.asarray(mask)
-    if values.size == 0:
-        raise ValueError("mask must be a non-empty array.")
+    if values.ndim != 3 or values.size == 0:
+        raise ValueError("mask must be a non-empty 3D volume.")
     if values.dtype != np.bool_ and not np.isin(values, (0, 1)).all():
         raise ValueError(
             "mask must be binary (bool or 0/1); threshold probability maps first."
         )
     return float(np.count_nonzero(values) * voxel_volume_ml)
+
+
+def _voxel_volume_ml(affine: ArrayLike) -> float:
+    """Return physical voxel volume from a NIfTI affine in millimetres."""
+    matrix = np.asarray(affine, dtype=np.float64)
+    if matrix.shape != (4, 4) or not np.all(np.isfinite(matrix)):
+        raise ValueError("NIfTI affine must be a finite 4x4 matrix.")
+    volume_ml = abs(float(np.linalg.det(matrix[:3, :3]))) / 1000.0
+    if not np.isfinite(volume_ml) or volume_ml <= 0:
+        raise ValueError("NIfTI affine must define a positive voxel volume.")
+    return volume_ml
+
+
+def tmtv_metrics_from_files(
+    pairs: Sequence[TMTVFilePair],
+    *,
+    bootstrap_replicates: int,
+    seed: int,
+    on_zero_reference: Literal["raise", "nan"] = "nan",
+) -> tuple[pd.DataFrame, TMTVAgreement]:
+    """Calculate per-study TMTV values and patient-level agreement from NIfTI masks.
+
+    ``pairs`` must contain one selected study per patient. Reference and predicted
+    masks must be binary and share shape and affine. The caller supplies masks on
+    the metric grid chosen by the project; this function does not resample them.
+    """
+    if not pairs:
+        raise ValueError("At least one reference/prediction pair is required.")
+    patient_ids = [pair.patient_id for pair in pairs]
+    study_ids = [pair.study_id for pair in pairs]
+    if len(set(patient_ids)) != len(patient_ids):
+        raise ValueError("pairs must contain only one selected study per patient.")
+    if len(set(study_ids)) != len(study_ids):
+        raise ValueError("study_id values must be unique.")
+    if any(
+        not patient_id or not study_id
+        for patient_id, study_id in zip(patient_ids, study_ids)
+    ):
+        raise ValueError("patient_id and study_id must be non-empty.")
+
+    reference_values: list[float] = []
+    prediction_values: list[float] = []
+    for pair in pairs:
+        reference = nib.load(str(pair.reference_path))
+        prediction = nib.load(str(pair.prediction_path))
+        if reference.shape != prediction.shape or not np.allclose(
+            reference.affine, prediction.affine, rtol=1e-5, atol=1e-3
+        ):
+            raise ValueError(
+                f"{pair.prediction_path} does not share the reference grid "
+                f"for study {pair.study_id}."
+            )
+        voxel_ml = _voxel_volume_ml(reference.affine)
+        reference_values.append(
+            calculate_tmtv_ml(np.asanyarray(reference.dataobj), voxel_ml)
+        )
+        prediction_values.append(
+            calculate_tmtv_ml(np.asanyarray(prediction.dataobj), voxel_ml)
+        )
+
+    agreement = tmtv_agreement(
+        reference_values,
+        prediction_values,
+        bootstrap_replicates=bootstrap_replicates,
+        seed=seed,
+        on_zero_reference=on_zero_reference,
+        patient_ids=patient_ids,
+    )
+    table = pd.DataFrame(
+        {
+            "patient_id": patient_ids,
+            "study_id": study_ids,
+            "tmtv_ref_ml": reference_values,
+            "tmtv_pred_ml": prediction_values,
+            "tmtv_absolute_error_ml": agreement.absolute_error_ml,
+            "tmtv_relative_error": agreement.relative_error,
+        }
+    )
+    return table, agreement
+
+
+def merge_tmtv_metrics(
+    metrics: pd.DataFrame, tmtv_metrics: pd.DataFrame
+) -> pd.DataFrame:
+    """Add per-study TMTV values/errors to the metrics-per-patient table by study ID."""
+    required_metrics = {"study_id"}
+    required_tmtv = {
+        "study_id",
+        "tmtv_ref_ml",
+        "tmtv_pred_ml",
+        "tmtv_absolute_error_ml",
+        "tmtv_relative_error",
+    }
+    missing_metrics = required_metrics - set(metrics.columns)
+    missing_tmtv = required_tmtv - set(tmtv_metrics.columns)
+    if missing_metrics or missing_tmtv:
+        missing = sorted(missing_metrics | missing_tmtv)
+        raise ValueError(f"Missing required columns: {', '.join(missing)}")
+    if metrics["study_id"].duplicated().any():
+        raise ValueError("metrics must contain one row per study_id.")
+    if tmtv_metrics["study_id"].duplicated().any():
+        raise ValueError("tmtv_metrics must contain one row per study_id.")
+
+    tmtv_columns = [
+        "tmtv_ref_ml",
+        "tmtv_pred_ml",
+        "tmtv_absolute_error_ml",
+        "tmtv_relative_error",
+    ]
+    base = metrics.drop(columns=tmtv_columns, errors="ignore")
+    return base.merge(
+        tmtv_metrics[["study_id", *tmtv_columns]],
+        on="study_id",
+        how="left",
+        validate="one_to_one",
+        sort=False,
+    )
 
 
 def _icc_a1(reference: NDArray[np.float64], prediction: NDArray[np.float64]) -> float:
@@ -115,7 +245,11 @@ def tmtv_agreement(
     """
     reference = np.asarray(reference_ml, dtype=np.float64)
     prediction = np.asarray(prediction_ml, dtype=np.float64)
-    if reference.ndim != 1 or prediction.ndim != 1 or reference.shape != prediction.shape:
+    if (
+        reference.ndim != 1
+        or prediction.ndim != 1
+        or reference.shape != prediction.shape
+    ):
         raise ValueError("Reference and prediction must be equal-length 1D arrays.")
     if reference.size < 2 or not np.all(np.isfinite(reference)) or not np.all(
         np.isfinite(prediction)
@@ -129,6 +263,8 @@ def tmtv_agreement(
         raise ValueError("bootstrap_replicates must be positive.")
     if patient_ids is not None and len(patient_ids) != reference.size:
         raise ValueError("patient_ids must have one entry per patient.")
+    if patient_ids is not None and len(set(patient_ids)) != len(patient_ids):
+        raise ValueError("patient_ids must be unique for patient-level agreement.")
 
     zero_reference = reference == 0
     if zero_reference.any() and on_zero_reference == "raise":
