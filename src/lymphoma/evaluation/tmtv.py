@@ -69,13 +69,18 @@ def calculate_tmtv_ml(mask: ArrayLike, voxel_volume_ml: float) -> float:
 
 
 def _voxel_volume_ml(affine: ArrayLike) -> float:
-    """Return physical voxel volume from a NIfTI affine in millimetres."""
+    """Return the physical voxel volume for the project's 3 mm grid."""
     matrix = np.asarray(affine, dtype=np.float64)
     if matrix.shape != (4, 4) or not np.all(np.isfinite(matrix)):
         raise ValueError("NIfTI affine must be a finite 4x4 matrix.")
+    spacing_mm = np.linalg.norm(matrix[:3, :3], axis=0)
+    if not np.allclose(spacing_mm, 3.0, rtol=1e-5, atol=1e-3):
+        raise ValueError("T22 masks must use the project's isotropic 3 mm grid.")
     volume_ml = abs(float(np.linalg.det(matrix[:3, :3]))) / 1000.0
     if not np.isfinite(volume_ml) or volume_ml <= 0:
         raise ValueError("NIfTI affine must define a positive voxel volume.")
+    if not np.isclose(volume_ml, 0.027, rtol=1e-5, atol=1e-6):
+        raise ValueError("T22 masks must have a 0.027 mL voxel volume (3 mm isotropic).")
     return volume_ml
 
 
@@ -84,13 +89,13 @@ def tmtv_metrics_from_files(
     *,
     bootstrap_replicates: int,
     seed: int,
-    on_zero_reference: Literal["raise", "nan"] = "nan",
 ) -> tuple[pd.DataFrame, TMTVAgreement]:
     """Calculate per-study TMTV values and patient-level agreement from NIfTI masks.
 
     ``pairs`` must contain one selected study per patient. Reference and predicted
-    masks must be binary and share shape and affine. The caller supplies masks on
-    the metric grid chosen by the project; this function does not resample them.
+    masks must be binary and share shape and affine. This project evaluates on
+    the processed 3 mm isotropic grid; the function validates but does not
+    resample the supplied masks.
     """
     if not pairs:
         raise ValueError("At least one reference/prediction pair is required.")
@@ -126,22 +131,33 @@ def tmtv_metrics_from_files(
             calculate_tmtv_ml(np.asanyarray(prediction.dataobj), voxel_ml)
         )
 
+    positive_indices = [
+        index for index, value in enumerate(reference_values) if value > 0
+    ]
     agreement = tmtv_agreement(
-        reference_values,
-        prediction_values,
+        [reference_values[index] for index in positive_indices],
+        [prediction_values[index] for index in positive_indices],
         bootstrap_replicates=bootstrap_replicates,
         seed=seed,
-        on_zero_reference=on_zero_reference,
-        patient_ids=patient_ids,
+        patient_ids=[patient_ids[index] for index in positive_indices],
+    )
+    differences = np.asarray(prediction_values) - np.asarray(reference_values)
+    relative_errors = np.full(len(pairs), np.nan, dtype=np.float64)
+    np.divide(
+        differences,
+        reference_values,
+        out=relative_errors,
+        where=np.asarray(reference_values) > 0,
     )
     table = pd.DataFrame(
         {
             "patient_id": patient_ids,
             "study_id": study_ids,
+            "has_lesions_ref": [value > 0 for value in reference_values],
             "tmtv_ref_ml": reference_values,
             "tmtv_pred_ml": prediction_values,
-            "tmtv_absolute_error_ml": agreement.absolute_error_ml,
-            "tmtv_relative_error": agreement.relative_error,
+            "tmtv_absolute_error_ml": np.abs(differences),
+            "tmtv_relative_error": relative_errors,
         }
     )
     return table, agreement

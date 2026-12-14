@@ -108,6 +108,56 @@ def test_tmtv_metrics_from_files_rejects_mismatched_grids(tmp_path: Path) -> Non
         )
 
 
+def test_tmtv_metrics_from_files_requires_the_3mm_project_grid(
+    tmp_path: Path,
+) -> None:
+    mask = np.zeros((3, 3, 3), dtype=np.uint8)
+    mask[1, 1, 1] = 1
+    affine = np.diag([2.0, 2.0, 2.0, 1.0])
+    reference_path = tmp_path / "reference_2mm.nii.gz"
+    prediction_path = tmp_path / "prediction_2mm.nii.gz"
+    _save_mask(reference_path, mask, affine)
+    _save_mask(prediction_path, mask, affine)
+
+    with pytest.raises(ValueError, match="3 mm grid"):
+        tmtv_metrics_from_files(
+            [TMTVFilePair("P001", "S001", reference_path, prediction_path)],
+            bootstrap_replicates=10,
+            seed=42,
+        )
+
+
+def test_tmtv_metrics_from_files_separates_negative_reference_patients(
+    tmp_path: Path,
+) -> None:
+    affine = np.diag([3.0, 3.0, 3.0, 1.0])
+    positive = np.zeros((3, 3, 3), dtype=np.uint8)
+    positive[1, 1, 1] = 1
+    negative = np.zeros((3, 3, 3), dtype=np.uint8)
+    false_positive = negative.copy()
+    false_positive[1, 1, 1] = 1
+    pairs = []
+    for patient_id, study_id, reference, prediction in (
+        ("P001", "S001", positive, positive),
+        ("P002", "S002", positive, positive),
+        ("N001", "S003", negative, false_positive),
+    ):
+        reference_path = tmp_path / f"{study_id}_ref.nii.gz"
+        prediction_path = tmp_path / f"{study_id}_pred.nii.gz"
+        _save_mask(reference_path, reference, affine)
+        _save_mask(prediction_path, prediction, affine)
+        pairs.append(TMTVFilePair(patient_id, study_id, reference_path, prediction_path))
+
+    table, agreement = tmtv_metrics_from_files(
+        pairs, bootstrap_replicates=20, seed=42
+    )
+    negative_row = table.loc[table["patient_id"] == "N001"].iloc[0]
+    assert agreement.n_patients == 2
+    assert not bool(negative_row["has_lesions_ref"])
+    assert negative_row["tmtv_pred_ml"] == pytest.approx(0.027)
+    assert pd.isna(negative_row["tmtv_relative_error"])
+
+
 def test_tmtv_metrics_from_files_rejects_multiple_studies_per_patient(
     tmp_path: Path,
 ) -> None:

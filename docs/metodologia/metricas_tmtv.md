@@ -3,15 +3,20 @@
 La implementación está en `src/lymphoma/evaluation/tmtv.py`. TMTV se calcula
 como el número de vóxeles positivos de una máscara binaria multiplicado por el
 volumen físico del vóxel, derivado de la matriz afín NIfTI en mm³ y convertido
-a mL.
+a mL. T22 usa la rejilla procesada isotrópica de 3 mm, en coherencia con
+`configs/preprocess.yaml`, T13 y las métricas de vóxel de T20. Para esa rejilla
+el volumen esperado es 0,027 mL por vóxel; el código deriva el valor de la afín
+y valida que corresponda a 3 mm.
 
 ## Cálculo por paciente
 
 `tmtv_metrics_from_files` recibe pares de máscaras de referencia y predicción,
-con `patient_id` y `study_id`. Se selecciona un estudio basal por paciente antes
+con `patient_id` y `study_id`. Se selecciona el estudio basal por paciente antes
 de llamar a la función; se rechazan pacientes o estudios duplicados. Las máscaras
-deben ser volúmenes 3D binarios y compartir forma y afín. La función no las
-remuestrea ni decide qué rejilla usar.
+deben ser volúmenes 3D binarios y compartir forma, afín y rejilla isotrópica de
+3 mm. La función no las remuestrea. La máscara de referencia es la máscara
+procesada de T13 y la predicción debe conservar su geometría; no se combina la
+TMTV original del manifiesto con una predicción en 3 mm.
 
 La tabla devuelta contiene `patient_id`, `study_id`, `tmtv_ref_ml`,
 `tmtv_pred_ml`, `tmtv_absolute_error_ml` y `tmtv_relative_error`. Puede añadirse
@@ -26,16 +31,18 @@ percentil por bootstrap de pacientes. Spearman rho y p se incluyen como
 complemento, no como medida de acuerdo. La semilla y el número de réplicas se
 pasan como argumentos.
 
-Cuando la referencia vale cero, el error relativo no está definido. La política
-predeterminada en el lector de archivos devuelve NaN para esa fila, manteniendo
-el caso en el error absoluto y en las estimaciones de acuerdo; puede usarse
-`on_zero_reference="raise"` para exigir que esos casos se separen previamente.
+Los pacientes con TMTV de referencia cero se conservan en la tabla por estudio,
+con error relativo NaN, y se excluyen de Bland–Altman, ICC y Spearman. Así se
+mantiene la separación de controles negativos de T20; su TMTV predicho se puede
+usar para reportar falsos positivos por paciente. Los estadísticos de acuerdo
+se calculan solo en pacientes con linfoma y TMTV de referencia positivo.
 
-## Decisiones pendientes para la integración
+## Decisión y pendientes para la integración
 
-El punto abierto 2 de `docs/contratos.md` deja al equipo decidir entre calcular
-las métricas en la rejilla procesada de 3 mm o llevar las predicciones a la
-rejilla original. Este módulo acepta cualquiera de las dos, siempre que ambas
-máscaras de cada par ya estén en la misma rejilla. No se debe cerrar T22 ni
-producir el CSV definitivo hasta que el equipo confirme la rejilla y el criterio
-para elegir el estudio basal cuando haya más de un estudio por paciente.
+Ronald seleccionó la rejilla procesada de 3 mm para T22, dado que T13 la usa para
+el modelo y T20 calcula sus métricas en la geometría de los volúmenes procesados.
+Queda registrar la confirmación del equipo en `docs/contratos.md` antes de cerrar
+el punto abierto 2. La selección de un estudio basal se rige por T10: un estudio
+basal por paciente. Los controles negativos quedan fuera de los folds/test y se
+informan aparte, como en T20; su error relativo no se calcula porque la
+referencia es cero.

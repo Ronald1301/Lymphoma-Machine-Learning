@@ -83,3 +83,17 @@ Cambiar estos dos puntos no afecta a `splits.json`.
 - [ ] Control de calidad (T09) ejecutado sobre los 144 pacientes, con `results/qc_report.md` versionado. El issue #16 está cerrado, pero el informe no está en el repositorio.
 
 Si el control de calidad descarta un estudio, se marca con `include = false` en el manifiesto y `splits.json` no se toca.
+
+## T22 — Rejilla para las métricas de TMTV
+
+**Estado:** Ronald selecciona la rejilla procesada de 3 mm para implementar T22. La confirmación del resto del equipo sigue pendiente antes de cerrar el punto abierto 2 de `docs/contratos.md`.
+
+### Regla propuesta para T22
+
+- Usar `data/processed/<study_id>/mask.nii.gz` como referencia y la predicción binaria en exactamente la misma forma y afín.
+- Calcular `tmtv_ref_ml` y `tmtv_pred_ml` en esa rejilla, con el volumen derivado de la afín (0,027 mL esperado). No mezclar el `tmtv_ml` nativo del manifiesto con una predicción de 3 mm.
+- Usar el estudio basal único por paciente fijado por T10. Los controles negativos se reportan aparte, siguiendo T20; su error relativo no está definido.
+- Para pacientes positivos, definir diferencia como predicción menos referencia, error absoluto como su magnitud y error relativo firmado como `(pred - ref) / ref`.
+- Reportar Bland–Altman como sesgo medio y límites `media ± 1,96 × SD`; ICC(A,1) como acuerdo absoluto de una medición; Spearman solo como complemento.
+- Calcular IC95% del ICC mediante bootstrap por paciente, semilla 42 y 2.000 réplicas. Al integrar el runner, fijar el número de réplicas en la configuración del experimento.
+- Guardar métricas por estudio en `metrics_per_patient.csv` (`patient_id`, `study_id`, `tmtv_ref_ml`, `tmtv_pred_ml`, errores absoluto y relativo); generar el resumen de acuerdo desde esos datos. Reservar el test para T36 y no elegir umbrales con él.
