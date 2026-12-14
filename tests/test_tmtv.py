@@ -31,7 +31,7 @@ def test_tmtv_bootstrap_settings_are_experiment_configured(experiment: str) -> N
     config_path = CONFIGS_DIR / f"{experiment}.yaml"
     config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
 
-    assert config["seed"] == 42  # global training seed is unchanged
+    assert config["seed"] == 13  # project-wide training seed
     assert config["evaluation"] == {
         "tmtv_bootstrap_replicates": 2000,
         "tmtv_bootstrap_seed": 13,
@@ -85,7 +85,7 @@ def test_tmtv_metrics_from_nifti_masks_and_merge_into_patient_csv(
         )
 
     table, agreement = tmtv_metrics_from_files(
-        pairs, bootstrap_replicates=20, seed=42
+        pairs, bootstrap_replicates=20, seed=133
     )
     assert table["tmtv_ref_ml"].tolist() == pytest.approx([0.054, 0.054])
     assert table["tmtv_pred_ml"].tolist() == pytest.approx([0.081, 0.054])
@@ -119,7 +119,7 @@ def test_tmtv_metrics_from_files_rejects_mismatched_grids(tmp_path: Path) -> Non
         tmtv_metrics_from_files(
             [TMTVFilePair("P001", "S001", reference_path, prediction_path)],
             bootstrap_replicates=10,
-            seed=42,
+            seed=133,
         )
 
 
@@ -138,7 +138,7 @@ def test_tmtv_metrics_from_files_requires_the_3mm_project_grid(
         tmtv_metrics_from_files(
             [TMTVFilePair("P001", "S001", reference_path, prediction_path)],
             bootstrap_replicates=10,
-            seed=42,
+            seed=133,
         )
 
 
@@ -164,7 +164,7 @@ def test_tmtv_metrics_from_files_separates_negative_reference_patients(
         pairs.append(TMTVFilePair(patient_id, study_id, reference_path, prediction_path))
 
     table, agreement = tmtv_metrics_from_files(
-        pairs, bootstrap_replicates=20, seed=42
+        pairs, bootstrap_replicates=20, seed=133
     )
     negative_row = table.loc[table["patient_id"] == "N001"].iloc[0]
     assert agreement.n_patients == 2
@@ -182,7 +182,7 @@ def test_tmtv_metrics_from_files_rejects_multiple_studies_per_patient(
         TMTVFilePair("P001", "S002", path, path),
     ]
     with pytest.raises(ValueError, match="one selected study per patient"):
-        tmtv_metrics_from_files(pairs, bootstrap_replicates=10, seed=42)
+        tmtv_metrics_from_files(pairs, bootstrap_replicates=10, seed=133)
 
 
 def test_tmtv_agreement_for_identical_measurements() -> None:
@@ -191,7 +191,7 @@ def test_tmtv_agreement_for_identical_measurements() -> None:
         values,
         values,
         bootstrap_replicates=100,
-        seed=42,
+        seed=133,
     )
     assert result.absolute_error_ml.tolist() == [0.0] * 4
     assert result.relative_error.tolist() == [0.0] * 4
@@ -211,7 +211,7 @@ def test_errors_and_bland_altman_match_hand_calculation() -> None:
         [10.0, 20.0, 30.0, 40.0],
         [12.0, 19.0, 33.0, 40.0],
         bootstrap_replicates=50,
-        seed=1,
+        seed=13,
     )
     half_width = 1.96 * math.sqrt(10 / 3)
     assert result.absolute_error_ml.tolist() == [2.0, 1.0, 3.0, 0.0]
@@ -252,13 +252,13 @@ def test_icc_a1_matches_variance_components() -> None:
 def test_spearman_is_a_rank_complement() -> None:
     reference = [1.0, 2.0, 3.0, 4.0]
     monotone = tmtv_agreement(
-        reference, [10.0, 20.0, 30.0, 41.0], bootstrap_replicates=20, seed=1
+        reference, [10.0, 20.0, 30.0, 41.0], bootstrap_replicates=20, seed=13
     )
     reversed_rank = tmtv_agreement(
-        reference, [4.0, 3.0, 2.0, 1.0], bootstrap_replicates=20, seed=1
+        reference, [4.0, 3.0, 2.0, 1.0], bootstrap_replicates=20, seed=13
     )
     constant = tmtv_agreement(
-        reference, [5.0, 5.0, 5.0, 5.0], bootstrap_replicates=20, seed=1
+        reference, [5.0, 5.0, 5.0, 5.0], bootstrap_replicates=20, seed=13
     )
     assert monotone.spearman_rho == pytest.approx(1.0)
     assert reversed_rank.spearman_rho == pytest.approx(-1.0)
@@ -268,8 +268,8 @@ def test_spearman_is_a_rank_complement() -> None:
 def test_bootstrap_ci_is_reproducible_and_reports_dropped_replicates() -> None:
     reference = [1.0, 2.0]
     prediction = [1.0, 2.0]
-    first = tmtv_agreement(reference, prediction, bootstrap_replicates=200, seed=42)
-    second = tmtv_agreement(reference, prediction, bootstrap_replicates=200, seed=42)
+    first = tmtv_agreement(reference, prediction, bootstrap_replicates=200, seed=133)
+    second = tmtv_agreement(reference, prediction, bootstrap_replicates=200, seed=133)
     assert first.icc_a1_ci95 == second.icc_a1_ci95
     # With two patients, any replicate that draws the same patient twice has no ICC.
     assert first.icc_a1_dropped_replicates > 0
@@ -281,7 +281,7 @@ def test_tmtv_agreement_rejects_zero_reference_and_names_the_patient() -> None:
             [0.0, 1.0],
             [0.2, 1.1],
             bootstrap_replicates=20,
-            seed=42,
+            seed=133,
             patient_ids=["neg-01", "lym-07"],
         )
     assert "neg-01" in str(error.value)
@@ -292,7 +292,7 @@ def test_zero_reference_gives_nan_relative_error_when_requested() -> None:
         [0.0, 10.0, 20.0],
         [0.4, 11.0, 18.0],
         bootstrap_replicates=20,
-        seed=42,
+        seed=133,
         on_zero_reference="nan",
     )
     assert math.isnan(result.relative_error[0])
@@ -302,7 +302,7 @@ def test_zero_reference_gives_nan_relative_error_when_requested() -> None:
 
 def test_tmtv_agreement_requires_paired_patient_vectors() -> None:
     with pytest.raises(ValueError, match="equal-length"):
-        tmtv_agreement([1.0, 2.0], [1.0], bootstrap_replicates=20, seed=42)
+        tmtv_agreement([1.0, 2.0], [1.0], bootstrap_replicates=20, seed=133)
 
 
 def test_tmtv_agreement_rejects_duplicate_patient_ids() -> None:
@@ -311,7 +311,7 @@ def test_tmtv_agreement_rejects_duplicate_patient_ids() -> None:
             [1.0, 2.0],
             [1.0, 2.0],
             bootstrap_replicates=20,
-            seed=42,
+            seed=133,
             patient_ids=["P001", "P001"],
         )
 
@@ -322,6 +322,6 @@ def test_tmtv_agreement_rejects_unknown_zero_reference_policy() -> None:
             [1.0, 2.0],
             [1.0, 2.0],
             bootstrap_replicates=20,
-            seed=42,
+            seed=133,
             on_zero_reference="ignore",  # type: ignore[arg-type]
         )

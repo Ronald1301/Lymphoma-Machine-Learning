@@ -31,8 +31,7 @@ percentil por bootstrap de pacientes. Spearman rho y p se incluyen como
 complemento, no como medida de acuerdo. La semilla y el número de réplicas se
 pasan como argumentos; las configuraciones baseline declaran
 `evaluation.tmtv_bootstrap_seed: 13` y `evaluation.tmtv_bootstrap_replicates: 2000`
-para que el runner los suministre. Esto no cambia la semilla global de
-entrenamiento, que sigue fijada en 42.
+para que el runner los suministre. La semilla global de entrenamiento y la del bootstrap T22 son 13.
 
 Los pacientes con TMTV de referencia cero se conservan en la tabla por estudio,
 con error relativo NaN, y se excluyen de Bland–Altman, ICC y Spearman. Así se
