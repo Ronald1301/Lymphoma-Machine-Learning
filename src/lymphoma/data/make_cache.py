@@ -22,7 +22,7 @@ MODALITY_PATH_COLUMNS = {
     "mask_path": ("mask_path", "Mask Path", "SEG Path", "SEG_path"),
 }
 IDENTIFIER_COLUMNS = {
-    "subject_id": ("Subject ID", "patient_id", "Patient ID"),
+    "subject_id": ("subject_id", "Subject ID", "patient_id", "Patient ID"),
     "study_id": ("Study UID", "study_id", "Study ID"),
 }
 
