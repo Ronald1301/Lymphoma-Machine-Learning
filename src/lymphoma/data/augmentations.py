@@ -1,15 +1,22 @@
-"""Joint PET/CT/segmentation augmentations for aligned 3D volumes."""
+"""Joint PET/CT/segmentation augmentations implemented with MONAI."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 import math
 from pathlib import Path
+from typing import Sequence
 
 import torch
-import torchio as tio
-import yaml
+from monai.transforms import (
+    Compose,
+    RandFlipd,
+    RandGaussianNoised,
+    RandRotated,
+    RandScaleIntensityd,
+)
 from torch import Tensor
+import yaml
 
 
 @dataclass(frozen=True)
@@ -21,33 +28,6 @@ class AugmentationConfig:
     rotation_probability: float
     pet_scale_range: tuple[float, float]
     noise_std: float
-
-
-class RandomMultiply(tio.IntensityTransform):
-    """Multiply included images by an independently sampled intensity factor."""
-
-    def __init__(
-        self,
-        multiplication_range: tuple[float, float] = (0.9, 1.1),
-        **kwargs: object,
-    ) -> None:
-        super().__init__(**kwargs)
-        if (
-            len(multiplication_range) != 2
-            or multiplication_range[0] <= 0
-            or multiplication_range[0] > multiplication_range[1]
-        ):
-            raise ValueError(
-                "multiplication_range must contain two ordered positive values."
-            )
-        self.multiplication_range = multiplication_range
-
-    def apply_transform(self, subject: tio.Subject) -> tio.Subject:
-        """Scale only images selected by the transform's include/exclude filters."""
-        for image in self.get_images(subject):
-            factor = torch.empty(1).uniform_(*self.multiplication_range).item()
-            image.set_data(image.data * factor)
-        return subject
 
 
 def load_augmentation_config(
@@ -127,34 +107,52 @@ def load_augmentation_config(
 
 def build_augmentation_transform(
     config_path: Path | None = None,
-) -> tio.Compose:
-    """Create joint spatial and modality-specific transforms from YAML values."""
+    *,
+    modalities: Sequence[str] = ("pet", "ct"),
+) -> Compose:
+    """Build one dictionary transform with shared spatial parameters.
+
+    PET/CT use linear interpolation for rotation; the mask uses nearest-neighbor.
+    Intensity transforms target PET for scale and the available images for noise.
+    """
     config = load_augmentation_config(config_path)
-    return tio.Compose(
-        [
-            tio.RandomFlip(
-                axes=(0, 1, 2),
-                flip_probability=config.flip_probability,
+    image_keys = tuple(str(key).lower() for key in modalities)
+    if "pet" not in image_keys or set(image_keys) - {"pet", "ct"}:
+        raise ValueError("modalities must contain 'pet' and may contain 'ct'.")
+    spatial_keys = (*image_keys, "mask")
+    rotation_range = math.radians(config.rotation_degrees)
+    transforms = [
+        *(
+            RandFlipd(
+                keys=spatial_keys,
+                prob=config.flip_probability,
+                spatial_axis=axis,
+            )
+            for axis in (0, 1, 2)
+        ),
+        RandRotated(
+            keys=spatial_keys,
+            range_x=rotation_range,
+            range_y=rotation_range,
+            range_z=rotation_range,
+            prob=config.rotation_probability,
+            mode=tuple(
+                "bilinear" if key != "mask" else "nearest" for key in spatial_keys
             ),
-            tio.RandomAffine(
-                scales=1,
-                degrees=config.rotation_degrees,
-                translation=0,
-                image_interpolation="linear",
-                label_interpolation="nearest",
-                p=config.rotation_probability,
-            ),
-            RandomMultiply(
-                multiplication_range=config.pet_scale_range,
-                include=("pet",),
-            ),
-            tio.RandomNoise(
-                mean=0,
-                std=(0, config.noise_std),
-                include=("pet", "ct"),
-            ),
-        ]
-    )
+        ),
+        RandScaleIntensityd(
+            keys=("pet",),
+            factors=config.pet_scale_range,
+            prob=1.0,
+        ),
+        RandGaussianNoised(
+            keys=image_keys,
+            mean=0.0,
+            std=config.noise_std,
+            prob=1.0,
+        ),
+    ]
+    return Compose(transforms)
 
 
 def augment_volumes(
@@ -164,14 +162,15 @@ def augment_volumes(
     *,
     config_path: Path | None = None,
 ) -> tuple[Tensor, Tensor, Tensor]:
-    """Augment aligned [C, D, H, W] PET, CT, and mask tensors together."""
+    """Apply configured MONAI transforms to aligned [C, D, H, W] volumes."""
     if pet.ndim != 4 or pet.shape != ct.shape or pet.shape != mask.shape:
         raise ValueError("PET, CT, and mask must have the same [C, D, H, W] shape.")
 
-    subject = tio.Subject(
-        pet=tio.ScalarImage(tensor=pet.clone()),
-        ct=tio.ScalarImage(tensor=ct.clone()),
-        mask=tio.LabelMap(tensor=mask.clone()),
+    transformed = build_augmentation_transform(config_path)(
+        {
+            "pet": pet.clone(),
+            "ct": ct.clone(),
+            "mask": mask.clone(),
+        }
     )
-    transformed = build_augmentation_transform(config_path)(subject)
-    return transformed.pet.data, transformed.ct.data, transformed.mask.data
+    return transformed["pet"], transformed["ct"], transformed["mask"]

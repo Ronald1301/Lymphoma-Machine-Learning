@@ -12,11 +12,13 @@ import torch
 from lymphoma.data.dataset import (
     build_dataloader,
     build_study_records,
+    build_transforms,
     load_manifest,
     load_splits,
     resolve_split_patient_ids,
     select_studies,
 )
+from monai.transforms import Compose, RandFlipd, RandRotated
 
 
 def _write_nifti(path: Path, data: np.ndarray, spacing: tuple[float, float, float] = (3.0, 3.0, 3.0)) -> None:
@@ -185,6 +187,25 @@ def test_build_dataloader_train_yields_patches_with_expected_shape_and_channels(
     assert image.dtype.is_floating_point
     assert mask.dtype.is_floating_point
     assert batch["study_id"][0] in {"P001_01", "P002_01", "P003_01"}
+
+
+def test_augmentations_are_included_only_for_training():
+    train_transforms = build_transforms(train=True)
+    validation_transforms = build_transforms(train=False)
+    train_augmentation = next(
+        transform
+        for transform in train_transforms.transforms
+        if isinstance(transform, Compose)
+    )
+
+    assert any(
+        isinstance(transform, (RandFlipd, RandRotated))
+        for transform in train_augmentation.transforms
+    )
+    assert not any(
+        isinstance(transform, Compose)
+        for transform in validation_transforms.transforms
+    )
 
 
 def test_build_dataloader_supports_pet_only_and_80_cubic_patches(tmp_path: Path):

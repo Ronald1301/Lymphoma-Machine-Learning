@@ -17,7 +17,6 @@ dependencies = [
     "idc-index==0.13.5",
     "dicom2nifti==2.5.0",
     "pydicom==3.0.1",
-    "torchio==1.2.1",
 ]
 
 [dependency-groups]
