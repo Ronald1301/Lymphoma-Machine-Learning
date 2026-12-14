@@ -13,7 +13,7 @@ from lymphoma.data.manifest import (
     study_id_from_file_location,
 )
 
-DEFAULT_SEED = 42
+DEFAULT_SEED = 13
 DEFAULT_N = 60
 
 # Reparto objetivo de la muestra (T07): solo linfoma y controles negativos.

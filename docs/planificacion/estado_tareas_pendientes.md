@@ -49,7 +49,7 @@ El sample disponible contiene 60 pacientes: 48 con diagnóstico de linfoma y 12 
 | T08 (#11) filtro de linfoma | PR #62 integrado, issue abierto | Confirmar que el manifiesto consumido por el pipeline agrupa estudios completos y no series sueltas; revisar IDs de paciente/estudio, fechas basales y registro de exclusión. Cerrar issue solo con conteos reproducibles y criterios completos. |
 | T09 (#16) QC | PR #64 integrado, issue abierto | Confirmar evidencia de geometría, pares PET/CT y máscaras para la cohorte final; documentar exclusiones y revisar tests/resultados. |
 | T10 (#17) decisión de split | Abierto; depende de T08 | Acordar cohorte final y protocolo de CV/hold-out con los cuatro; dejar la decisión en `docs/decisiones.md`. No congelar splits antes de esto. |
-| T11 (#22) split por paciente | Abierto; responsable Agustín; depende de T09 y T10 | Implementar con semilla 42, comprobar disyunción de pacientes entre conjuntos, añadir test y versionar el archivo acordado. No cambiarlo una vez congelado. |
+| T11 (#22) split por paciente | Abierto; responsable Agustín; depende de T09 y T10 | Implementar con semilla 13, comprobar disyunción de pacientes entre conjuntos, añadir test y versionar el archivo acordado. No cambiarlo una vez congelado. |
 | T12 (#23) PET/SUV | PR #65 integrado; issue abierto | Verificar criterios: SUV correcto o conversión con metadatos, conservar SUV original, `log1p` y escalado robusto; revisar pruebas y cohortes de entrada antes de cerrar. |
 | T13 (#24) CT/geometría | Implementación integrada en los cambios de preprocesado; issue abierto | Verificar HU, resample isotrópico, recorte y alineación contra la cohorte elegida; completar evidencia/test y cierre del issue. |
 | T14 (#27) caché y revisión visual | PR #70 abierto con `CHANGES_REQUESTED` | Abel debe documentar quién revisó 2–3 casos por integrante (10 en total como mínimo), la corrida de caché y cómo se compartirá privadamente. El diff de capturas por sí solo no acredita esos criterios. |
@@ -75,7 +75,7 @@ No se puede cerrar hasta que T14 y T18 estén listos y pase T24.
 | Tarea | Estado/puerta | Para terminar |
 |---|---|---|
 | T24 (#28) smoke test de todos | Abierto; depende de T14 y T18 | Cada integrante prueba 2–4 casos/10–20 épocas en su cuenta GPU; registra loss, tiempo/época y VRAM. No lanzar entrenamientos largos antes de ver que aprende y reanuda. |
-| T25 (#31) PET+CT; T26 (#32) PET-only | Abiertos; dependen de T24 | Entrenar con mismo presupuesto/configuración, semilla 42 y checkpoints/logs; PET-only como ablación comparable. |
+| T25 (#31) PET+CT; T26 (#32) PET-only | Abiertos; dependen de T24 | Entrenar con mismo presupuesto/configuración, semilla 13 y checkpoints/logs; PET-only como ablación comparable. |
 | T27 (#34), T28 (#35) validación y congelación | Abiertos; dependen de T25 y T26 | Comparar en validación, revisar FP fisiológicos y congelar umbral/postprocesado de forma auditable. No usar test para seleccionar. |
 
 ### Fase 4 — Mejoras
@@ -83,7 +83,7 @@ No se puede cerrar hasta que T14 y T18 estén listos y pase T24.
 | Tarea | Estado/puerta | Para terminar |
 |---|---|---|
 | T29 (#20), T30 (#36) desalineación y entrenamiento | Abiertos; T29 depende T16; T30 depende T25/T29 | Aplicar perturbación solo a CT, testearlo y entrenar con configuración equivalente al baseline. |
-| T31 (#33) semilla 43 | Abierto; depende T24 | Correr baseline adicional y guardar resultados para variabilidad. Se puede recortar si aprieta el tiempo. |
+| T31 (#33) repeticion del baseline con semilla 13 | Abierto; depende T24 | Repetir baseline con semilla 13 para comprobar reproducibilidad; no mide diferencias entre ejecuciones del mismo seed y puede recortarse. |
 | T32 (#26) stress test sintético | Abierto; responsable Ronald; depende T19 | Generar shifts leve/moderado en CT y salidas por condición; no alterar PET/máscara. Acordar nombres/rutas de experimentos. |
 | T33 (#21) estadística | Abierto; responsable Abel; depende T22 | Wilcoxon pareado, bootstrap por paciente, Holm, IC95% y tamaño de efecto; probar con validación antes del test. |
 | T34/T35 (#29/#37) prior anatómico | Abiertos y opcionales | Solo iniciar si la ruta obligatoria progresa; no hacer exclusión rígida de órganos. |

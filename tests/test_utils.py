@@ -12,15 +12,15 @@ def test_set_seed_is_reproducible():
     set_seed()
     assert _draw() == first
 
-def test_set_seed_default_is_42():
+def test_set_seed_default_is_13():
     set_seed()
     first = _draw()
-    set_seed(42)
-    assert DEFAULT_SEED == 42
+    set_seed(13)
+    assert DEFAULT_SEED == 13
     assert _draw() == first
 
 def test_different_seeds_give_different_values():
-    set_seed(42)
+    set_seed(13)
     first = _draw()
-    set_seed(43)
+    set_seed(14)
     assert _draw() != first

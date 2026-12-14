@@ -1,5 +1,5 @@
 experiment: baseline_petonly
-seed: 42
+seed: 13
 
 data:
   manifest: data/manifest.csv
