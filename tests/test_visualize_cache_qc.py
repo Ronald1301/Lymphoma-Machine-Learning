@@ -1,9 +1,15 @@
-﻿from pathlib import Path
+﻿import importlib.util
+from pathlib import Path
 
 import nibabel as nib
 import numpy as np
 
-from scripts.visualize_cache_qc import visualize_study
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("visualize_cache_qc", ROOT / "scripts" / "visualize_cache_qc.py")
+MODULE = importlib.util.module_from_spec(SPEC)
+assert SPEC and SPEC.loader
+SPEC.loader.exec_module(MODULE)
+visualize_study = MODULE.visualize_study
 
 
 def test_qc_visualization_overlays_the_mask_from_processed_volumes(tmp_path: Path):
