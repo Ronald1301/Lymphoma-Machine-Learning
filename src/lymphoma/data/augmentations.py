@@ -142,7 +142,10 @@ def build_augmentation_transform(
         ),
         RandScaleIntensityd(
             keys=("pet",),
-            factors=config.pet_scale_range,
+            factors=(
+                config.pet_scale_range[0] - 1.0,
+                config.pet_scale_range[1] - 1.0,
+            ),
             prob=1.0,
         ),
         RandGaussianNoised(

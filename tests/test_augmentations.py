@@ -89,7 +89,7 @@ def test_intensity_transforms_target_only_the_configured_images(tmp_path):
     pet_scaled, ct_unscaled, mask_unchanged = augment_volumes(
         pet, ct, mask, config_path=scale_only_config
     )
-    assert torch.allclose(pet_scaled, pet * 1.1, atol=1e-2)
+    assert torch.allclose(pet_scaled, pet * 1.1, atol=1e-3)
     assert torch.equal(ct_unscaled, ct)
     assert torch.equal(mask_unchanged, mask)
 
