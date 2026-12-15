@@ -195,6 +195,7 @@ augmentation:
 inference:
   overlap: 0.5
   threshold: 0.5                # provisional; se congela en T28
+  sw_batch_size: 4              # ventanas por lote en sliding-window
 
 output:
   results_dir: results/baseline_petct
