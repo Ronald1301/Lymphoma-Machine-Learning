@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# El split congelado conserva los mismos bytes (y SHA-256) en Windows y Linux
+/data/splits/splits.json text eol=lf

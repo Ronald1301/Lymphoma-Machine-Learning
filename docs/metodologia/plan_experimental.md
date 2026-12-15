@@ -20,12 +20,12 @@ Desarrollar y evaluar un baseline 3D para segmentación binaria de lesiones de l
 ### 2.2 Partición
 
 - Agrupar por paciente antes de dividir.
-- Split sugerido: 70% entrenamiento, 15% validación, 15% test.
+- Esquema (T10): hold-out de test del 15 % y 5-fold cross-validation con el resto.
 - Estratificar, si los metadatos lo permiten, por presencia de lesión y cuantiles de TMTV.
 - Fijar semilla y guardar listas de identificadores.
 - No usar el test hasta congelar arquitectura, umbral y postprocesado.
 
-Si el número de pacientes de linfoma es menor de 120, usar 5-fold cross-validation para desarrollo y conservar un test externo o hold-out mínimo; si no existe cohorte externa, declarar la limitación.
+No hay cohorte externa: el test es un hold-out de la misma colección y se declara como limitación.
 
 ## 3. Preprocesado
 
