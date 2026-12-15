@@ -2,9 +2,11 @@
 
 Genera `data/splits/splits.json` a partir de `data/manifest.csv`. El formato está en `docs/contratos.md` §2 y los parámetros en `configs/split.yaml`.
 
-**Estado:** congelado el 2026-12-13 con 144 pacientes: 22 de test y 122 de desarrollo en 5 folds. El tamaño y el TMTV de cada conjunto están en `results/split_summary.csv`.
+**Estado:** regenerado por cambio de semilla el 2026-12-14 con 144 pacientes: 22 de test y 122 de desarrollo en 5 folds. El tamaño y el TMTV de cada conjunto están en `results/split_summary.csv`.
 
-**SHA-256 de `splits.json`:** `07a8b79e8db694c4a28955a321c1d4519c1da285250b71865fad0f0e1b883440`
+**Semilla:** `13` (decision de Ronald, 2026-12-14).
+
+**SHA-256 de `splits.json`:** `8bfd9a621a5a083571019247502c098ae1f3719d77ad714f1ec2b2ade0bd7b0e`
 
 ## Procedencia
 

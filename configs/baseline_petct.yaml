@@ -1,5 +1,5 @@
 experiment: baseline_petct
-seed: 42
+seed: 13
 
 data:
   manifest: data/manifest.csv
@@ -47,6 +47,10 @@ augmentation:
 inference:
   overlap: 0.5
   threshold: 0.5
+
+evaluation:
+  tmtv_bootstrap_replicates: 2000
+  tmtv_bootstrap_seed: 13
 
 output:
   results_dir: results/baseline_petct

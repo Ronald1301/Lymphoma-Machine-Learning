@@ -96,7 +96,7 @@ def _sample_fixture(tmp_path: Path) -> tuple[Path, Path, Path]:
     splits_path = _write_splits(
         tmp_path / "data" / "splits" / "splits.json",
         {
-            "seed": 42,
+            "seed": 13,
             "mode": "holdout",
             "train": ["P001", "P002", "P003"],
             "val": ["P004"],
@@ -119,7 +119,7 @@ def test_load_manifest_and_select_studies_filters_include_and_split(tmp_path: Pa
 
 def test_resolve_split_patient_ids_supports_holdout_and_5fold(tmp_path: Path):
     splits = {
-        "seed": 42,
+        "seed": 13,
         "mode": "5fold",
         "train": [],
         "val": [],
@@ -175,7 +175,7 @@ def test_build_dataloader_train_yields_patches_with_expected_shape_and_channels(
         modalities=["pet", "ct"],
         num_samples=1,
         num_workers=0,
-        seed=42,
+        seed=13,
     )
 
     batch = next(iter(loader))
@@ -224,7 +224,7 @@ def test_build_dataloader_supports_pet_only_and_80_cubic_patches(tmp_path: Path)
         modalities=["pet"],
         num_samples=1,
         num_workers=0,
-        seed=42,
+        seed=13,
     )
 
     batch = next(iter(loader))
@@ -248,7 +248,7 @@ def test_positive_ratio_sampling_produces_mixed_positive_and_negative_patches(tm
         modalities=["pet", "ct"],
         num_samples=2,
         num_workers=0,
-        seed=42,
+        seed=13,
     )
 
     positives = 0
@@ -287,7 +287,7 @@ def test_validation_loader_loads_full_volumes(tmp_path: Path):
         modalities=["pet", "ct"],
         num_samples=1,
         num_workers=0,
-        seed=42,
+        seed=13,
     )
 
     batch = next(iter(loader))
@@ -355,8 +355,8 @@ def _train_records(tmp_path: Path):
 def test_same_seed_produces_identical_random_crops(tmp_path: Path):
     records = _train_records(tmp_path)
 
-    images_a, masks_a = _collect_batches(_train_loader(records, seed=42))
-    images_b, masks_b = _collect_batches(_train_loader(records, seed=42))
+    images_a, masks_a = _collect_batches(_train_loader(records, seed=13))
+    images_b, masks_b = _collect_batches(_train_loader(records, seed=13))
 
     assert len(images_a) == len(images_b)
     for left, right in zip(images_a, images_b):
@@ -368,9 +368,9 @@ def test_same_seed_produces_identical_random_crops(tmp_path: Path):
 def test_different_seeds_produce_different_random_crops(tmp_path: Path):
     records = _train_records(tmp_path)
 
-    images_42, _ = _collect_batches(_train_loader(records, seed=42))
-    images_43, _ = _collect_batches(_train_loader(records, seed=43))
+    images_13, _ = _collect_batches(_train_loader(records, seed=13))
+    images_14, _ = _collect_batches(_train_loader(records, seed=14))
 
     assert any(
-        not torch.equal(left, right) for left, right in zip(images_42, images_43)
+        not torch.equal(left, right) for left, right in zip(images_13, images_14)
     )

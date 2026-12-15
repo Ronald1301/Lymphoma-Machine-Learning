@@ -29,6 +29,9 @@ Ronald estima que la fecha de entrega será a principios de enero. Es una estima
 - [ ] Confirmar fecha de entrega (la estimación actual es principios de enero) y formato del informe.
 - [ ] Registrar aquí la respuesta y la fecha de confirmación.
 
+## Semilla global - decision del 2026-12-14
+
+Ronald decidio usar la semilla 13 en el proyecto. Se actualizaron las configuraciones, los valores por defecto, las pruebas y la documentacion. El split de 144 pacientes se regenero desde el mismo manifiesto y cambio la asignacion de test y folds. El equipo debe usar el nuevo `data/splits/splits.json` y no mezclar resultados de la version anterior. La semilla 42 en `docs/reproducibilidad/licencia_datos.md` es procedencia historica del muestreo de la cohorte, no una semilla de entrenamiento.
 ## T10 — Esquema de partición
 
 **Estado:** acordado, según comunicó Agustin el 2026-12-13. Cada integrante lo confirma en el PR o en el issue #17.
@@ -41,7 +44,7 @@ Ronald estima que la fecha de entrega será a principios de enero. Es una estima
 2. **Cohorte:** los 144 pacientes con linfoma de `data/manifest.csv`, con un estudio basal por paciente.
 3. **Test:** 22 pacientes (15 %), fuera de los cinco folds. Se usa una sola vez, en T36.
 4. **Desarrollo:** los otros 122 pacientes, en 5 folds. Cada uno está en validación exactamente una vez.
-5. **Estratificación:** por presencia de lesión y cuartiles de TMTV, con semilla 42.
+5. **Estratificación:** por presencia de lesión y cuartiles de TMTV, con semilla 13.
 6. **Controles negativos:** los 36 pacientes sin lesiones quedan fuera de los folds y del test. Ver [más abajo](#por-qué-los-negativos-no-se-entrenan).
 
 Esta decisión sustituye a la regla anterior, que fijaba 70/15/15 con 120 pacientes o más. Se actualizan con ella `AGENTS.md`, `docs/contratos.md` y el plan experimental.
@@ -83,3 +86,17 @@ Cambiar estos dos puntos no afecta a `splits.json`.
 - [ ] Control de calidad (T09) ejecutado sobre los 144 pacientes, con `results/qc_report.md` versionado. El issue #16 está cerrado, pero el informe no está en el repositorio.
 
 Si el control de calidad descarta un estudio, se marca con `include = false` en el manifiesto y `splits.json` no se toca.
+
+## T22 — Rejilla para las métricas de TMTV
+
+**Estado:** Ronald selecciona la rejilla procesada de 3 mm para implementar T22. La confirmación del resto del equipo sigue pendiente antes de cerrar el punto abierto 2 de `docs/contratos.md`.
+
+### Regla propuesta para T22
+
+- Usar `data/processed/<study_id>/mask.nii.gz` como referencia y la predicción binaria en exactamente la misma forma y afín.
+- Calcular `tmtv_ref_ml` y `tmtv_pred_ml` en esa rejilla, con el volumen derivado de la afín (0,027 mL esperado). No mezclar el `tmtv_ml` nativo del manifiesto con una predicción de 3 mm.
+- Usar el estudio basal único por paciente fijado por T10. Los controles negativos se reportan aparte, siguiendo T20; su error relativo no está definido.
+- Para pacientes positivos, definir diferencia como predicción menos referencia, error absoluto como su magnitud y error relativo firmado como `(pred - ref) / ref`.
+- Reportar Bland–Altman como sesgo medio y límites `media ± 1,96 × SD`; ICC(A,1) como acuerdo absoluto de una medición; Spearman solo como complemento.
+- Calcular IC95% del ICC mediante bootstrap por paciente, semilla 13 y 2.000 réplicas. La semilla global del entrenamiento y la semilla del bootstrap T22 son 13; ambas opciones se fijan en `evaluation` de cada config.
+- Guardar métricas por estudio en `metrics_per_patient.csv` (`patient_id`, `study_id`, `tmtv_ref_ml`, `tmtv_pred_ml`, errores absoluto y relativo); generar el resumen de acuerdo desde esos datos. Reservar el test para T36 y no elegir umbrales con él.

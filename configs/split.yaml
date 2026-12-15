@@ -2,7 +2,7 @@
 # El split se congela una sola vez: cambiar estos valores no modifica un
 # data/splits/splits.json ya existente.
 split:
-  seed: 42
+  seed: 13
   diagnoses: [lymphoma]  # los negativos no entran en el split
   test_fraction: 0.15    # hold-out de test, fuera de los folds
   n_folds: 5             # decidido en T10

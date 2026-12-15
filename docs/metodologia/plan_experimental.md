@@ -79,7 +79,7 @@ Si el cómputo no alcanza, usar reglas simples de connected components y una má
 - Aumentaciones conjuntas: flips, rotaciones pequeñas, escala de intensidad PET, ruido gaussiano leve.
 - Aumentación de desalineación solo en CT.
 - 150–250 épocas máximas, con validación cada 2–5 épocas y early stopping de 25 validaciones.
-- Entrenar una semilla por configuración durante selección. Repetir 3 semillas solo para baseline y mejora final si hay tiempo.
+- Usar semilla 13 en todas las configuraciones. Las repeticiones de T31 usan la misma semilla para comprobar reproducibilidad; no estiman variabilidad entre semillas bajo esta decisión.
 - Guardar mejor checkpoint por combinación de Dice + penalización de FPV/FNV, definida antes de entrenar.
 
 ## 6. Métricas

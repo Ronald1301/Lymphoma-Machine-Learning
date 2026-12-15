@@ -48,7 +48,7 @@ def test_spatial_transform_is_shared_by_scalar_pet_ct_and_mask(tmp_path):
     original_center = _center_of_mass(mask)
 
     transform = build_augmentation_transform(config_path)
-    transform.set_random_state(seed=42)
+    transform.set_random_state(seed=13)
     transformed = transform({"pet": pet, "ct": ct, "mask": mask.float()})
 
     pet_aug, ct_aug, mask_aug = (
@@ -121,7 +121,7 @@ def test_mask_uses_nearest_neighbor_labels_after_rotation(tmp_path):
     mask = torch.zeros((1, 64, 64, 64), dtype=torch.uint8)
     mask[0, 12:22, 23:35, 34:40] = 1
     transform = build_augmentation_transform(config_path)
-    transform.set_random_state(seed=42)
+    transform.set_random_state(seed=13)
 
     mask_aug = transform(
         {"pet": mask.float(), "ct": mask.float(), "mask": mask.float()}

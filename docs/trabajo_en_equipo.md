@@ -86,5 +86,5 @@ El coordinador no reasigna tareas por su cuenta: los cambios de responsable se a
 
 ## Reproducibilidad
 
-- Todo script o entrenamiento llama a `set_seed()` (`src/lymphoma/utils.py`) al empezar. La semilla por defecto es 42; las semillas adicionales usan 43.
+- Todo script o entrenamiento llama a `set_seed()` (`src/lymphoma/utils.py`) al empezar. La semilla por defecto y las configuraciones experimentales usan 13, por decision de Ronald del 2026-12-14.
 - Los parámetros experimentales van en `configs/*.yaml`, no en el código.

@@ -25,7 +25,7 @@ Tarea: T03 (#5). Parte del borrador de `docs/planificacion/roadmap_pipeline.md` 
 - **CSV.** UTF-8, separador coma, primera fila de cabecera, punto decimal. Los booleanos son `true` / `false`. Un valor desconocido o no aplicable es una celda vacía.
 - **Unidades.** Volúmenes en mL. SUV sin unidades. Espaciado en mm.
 - **NIfTI.** Siempre `.nii.gz`. NIfTI no admite float16, así que los volúmenes reales van en float32.
-- **Semilla.** 42 (regla 7 de `AGENTS.md`).
+- **Semilla.** 13 (regla 7 de `AGENTS.md`).
 
 ## 1. `manifest.csv`
 
@@ -55,11 +55,11 @@ PETCT_0011f3deaf,PETCT_0011f3deaf_10445,lymphoma,2003-03-23,data/raw/PETCT_0011f
 
 ## 2. `splits.json`
 
-Partición por **paciente**, nunca por estudio (regla 1). Se genera una vez con semilla 42 y no se modifica (reglas 1 y 2).
+Partición por **paciente**, nunca por estudio (regla 1). Se genera una vez con semilla 13 y no se modifica (reglas 1 y 2).
 
 ```json
 {
-  "seed": 42,
+  "seed": 13,
   "mode": "holdout",
   "train": ["PETCT_0011f3deaf", "PETCT_01140d52d8"],
   "val": ["PETCT_0117d7f11f"],
@@ -150,7 +150,7 @@ Un YAML por experimento en `configs/`. Todo parámetro experimental va aquí y n
 
 ```yaml
 experiment: baseline_petct      # nombre único; da nombre a results/<exp>/ y checkpoints/<exp>/
-seed: 42
+seed: 13
 
 data:
   manifest: data/manifest.csv
