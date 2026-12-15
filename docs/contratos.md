@@ -168,7 +168,7 @@ model:
 training:
   patch_size: [96, 96, 96]
   positive_ratio: 0.6
-  batch_size: 2                 # provisional; se fija en T18
+  batch_size: 2
   max_epochs: 250
   val_every: 5
   early_stopping_patience: 25   # en validaciones
@@ -179,6 +179,11 @@ training:
   amp: true
   checkpoint_dir: checkpoints/baseline_petct
   resume: true
+  selection:                    # criterio del mejor checkpoint (antes de entrenar)
+    metric: dice_minus_volume_penalty
+    fpv_penalty_per_ml: 0.001
+    fnv_penalty_per_ml: 0.001
+  sw_batch_size: 4
 
 augmentation:
   misalign:

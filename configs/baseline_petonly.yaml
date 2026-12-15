@@ -38,6 +38,11 @@ training:
   amp: true
   checkpoint_dir: checkpoints/baseline_petonly
   resume: true
+  selection:
+    metric: dice_minus_volume_penalty
+    fpv_penalty_per_ml: 0.001
+    fnv_penalty_per_ml: 0.001
+  sw_batch_size: 4
 
 augmentation:
   misalign:
