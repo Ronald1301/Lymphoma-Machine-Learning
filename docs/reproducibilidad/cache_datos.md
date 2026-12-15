@@ -5,7 +5,7 @@
 ## Generar y verificar localmente
 
 ```powershell
-uv run python scripts/make_cache.py --manifest data/manifest.csv --output-dir data/processed
+uv run python -m lymphoma.data.make_cache --manifest data/manifest.csv --output-dir data/processed --config configs/preprocess.yaml
 uv run python scripts/verify_cache.py data/processed --write data/processed/cache_manifest.json
 ```
 
@@ -13,6 +13,12 @@ La generación usa únicamente archivos que ya existen en `data/`; no descarga d
 
 ```powershell
 uv run python scripts/verify_cache.py ruta/a/processed --verify ruta/a/cache_manifest.json
+```
+
+Para generar capturas de control visual de casos seleccionados:
+
+```powershell
+uv run python scripts/visualize_cache_qc.py --cache-dir data/processed --output-dir results/visual_qc --studies <study_id_1> <study_id_2>
 ```
 
 El tamaño exacto depende de los volúmenes reales y se calcula con `verify_cache.py`; no se fija aquí un número estimado.
@@ -25,10 +31,6 @@ Mantener una versión privada del paquete de volúmenes en un Kaggle Dataset pri
 - **Colab:** monta Drive con acceso autorizado, apunta `data.processed_dir` al directorio de caché y escribe checkpoints/resultados en una carpeta de salida persistente de Drive o cópialos antes de cerrar la sesión.
 - **Laptop:** configura `data.processed_dir: data/processed`; los checkpoints y resultados siguen las rutas definidas por el experimento.
 
+El guardado y la reanudación del entrenamiento pertenecen a T18 (`src/lymphoma/training/train.py`), que conserva también época, estado del optimizador, scaler de AMP y estados aleatorios. T14 solo prepara y comparte los volúmenes procesados.
+
 No se carga el dataset médico en este repositorio ni se crea aquí el Dataset remoto. El responsable del equipo debe comprobar los permisos de la ubicación compartida y registrar su nombre, acceso y versión/tamaño en el issue T14 antes de cerrarlo.
-
-## Checkpoints de folds
-
-`src/lymphoma/training/cache.py` guarda el estado del modelo, el optimizador y un JSON de métricas bajo `cache/fold_<n>/`. El directorio puede apuntar a disco local, Drive montado o `/kaggle/working/`; copia los checkpoints fuera de la sesión efímera. La estructura de carpetas permite que cada fold se guarde o recupere por separado.
-
-Esta caché sirve para transferir/recuperar el estado de un fold. El loop de entrenamiento debe guardar el epoch y la métrica de progreso en `metrics`; esta utilidad no añade por sí misma captura/recuperación del estado del scheduler, AMP scaler ni RNG.
