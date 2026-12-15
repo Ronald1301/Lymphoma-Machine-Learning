@@ -154,7 +154,7 @@ GPU:        Tesla T4 (sm_75), CUDA 12.6, prueba: ok
 OK: el entorno coincide con las versiones fijadas.
 ```
 
-Con la P100 aparece `sm_60` en lugar de `sm_75`. Si sale `CUDA False`, la GPU no está activada: vuelve al paso 2.
+Con la P100 aparece `sm_60` en lugar de `sm_75`. Si sale `CUDA False`, la GPU no está activada: vuelve al paso 2. `check_env.py` marca esto como problema en Kaggle/Colab. En la laptop Windows y macOS, trabajar en CPU es normal.
 
 **5. Guarda la evidencia.** Solo hace falta para cerrar T02. Descarga `Lymphoma-Machine-Learning/results/env/env_kaggle.json` desde el panel *Output* y súbelo al repo en `results/env/`.
 

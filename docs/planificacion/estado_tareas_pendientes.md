@@ -18,7 +18,7 @@ Los issues abiertos no se consideran completos por inferencia. Antes de cerrarlo
 | Acuerdo | Quién participa | Qué debe quedar escrito | Desbloquea |
 |---|---|---|---|
 | Cohorte final: muestra del proyecto (48 pacientes de linfoma) o catálogo filtrado (144 pacientes) | Los cuatro; coordina Ronald | Fuente y lista de IDs que efectivamente se procesará; conteo distinto de pacientes/estudios; criterio basal y exclusiones | T10 y luego T11; también dimensiona T24 y los entrenamientos |
-| Esquema de partición | Los cuatro, después del acuerdo de cohorte | Con menos de 120 pacientes: 5-fold CV de desarrollo + hold-out mínimo de test; con 120 o más: 70/15/15. Para 5-fold: hold-out, reparto de folds y reducción de épocas/pasos | T10 y T11 |
+| Esquema de partición | Los cuatro, después del acuerdo de cohorte | **Superado por T10:** 5-fold CV + hold-out de test del 15 % (ver [`decisiones.md`](../decisiones.md#t10--esquema-de-partición)). Sigue por confirmar el reparto de folds y la reducción de épocas. ~~Con menos de 120 pacientes: 5-fold CV; con 120 o más: 70/15/15~~ | T10 y T11 |
 | Metadatos con fecha ausente o basalidad dudosa | Dylan (T07) + Abel (T08), revisión de Ronald | Si se excluye, se conserva como no determinable o se resuelve manualmente; razón trazable por estudio | Cierre fiable de T08/T09 y manifiesto final |
 | Rejilla de cálculo de métricas | Productores de datos y métricas: Agustín, Ronald, Dylan y Abel | Métricas en la rejilla procesada de 3 mm o predicción vuelta a la rejilla original; mantener `suv.nii.gz` original para TMTV | T20–T22 y contrato de resultados |
 | Criterio de mejor checkpoint | Ronald y Dylan (T18), acuerdo antes de entrenar | Fórmula Dice con penalización FPV/FNV, frecuencia de validación, paciencia y métrica que se maximiza | T18, T24 y T25/T26 |
@@ -26,6 +26,8 @@ Los issues abiertos no se consideran completos por inferencia. Antes de cerrarlo
 | Alcance/fecha con el profesor | Ronald y Agustín | Respuesta o constancia de que aún está pendiente; fecha estimada no se presenta como confirmada | Cierre de T06 y comunicación del alcance |
 
 ### Discrepancia de conteos para T10
+
+> **Superado por T10 (2026-12-13).** El PR #79 amplió la muestra y `data/manifest.csv` ya contiene los 144 pacientes con linfoma. El esquema es 5-fold y no depende del umbral de 120. Se conserva el texto original como registro.
 
 El sample disponible contiene 60 pacientes: 48 con diagnóstico de linfoma y 12 negativos. El catálogo filtrado contiene 144 pacientes con linfoma. Son cohortes distintas; **no se debe elegir el umbral de 120 usando el catálogo si el entrenamiento se hará solo con el sample**. El conteo que determina el split debe salir del manifiesto final que pasará QC y se incluirá en el estudio. No crear ni modificar `data/splits/splits.json` antes de esa decisión y de T11.
 
@@ -47,10 +49,10 @@ El sample disponible contiene 60 pacientes: 48 con diagnóstico de linfoma y 12 
 | T08 (#11) filtro de linfoma | PR #62 integrado, issue abierto | Confirmar que el manifiesto consumido por el pipeline agrupa estudios completos y no series sueltas; revisar IDs de paciente/estudio, fechas basales y registro de exclusión. Cerrar issue solo con conteos reproducibles y criterios completos. |
 | T09 (#16) QC | PR #64 integrado, issue abierto | Confirmar evidencia de geometría, pares PET/CT y máscaras para la cohorte final; documentar exclusiones y revisar tests/resultados. |
 | T10 (#17) decisión de split | Abierto; depende de T08 | Acordar cohorte final y protocolo de CV/hold-out con los cuatro; dejar la decisión en `docs/decisiones.md`. No congelar splits antes de esto. |
-| T11 (#22) split por paciente | Abierto; responsable Agustín; depende de T09 y T10 | Implementar con semilla 42, comprobar disyunción de pacientes entre conjuntos, añadir test y versionar el archivo acordado. No cambiarlo una vez congelado. |
+| T11 (#22) split por paciente | Abierto; responsable Agustín; depende de T09 y T10 | Implementar con semilla 13, comprobar disyunción de pacientes entre conjuntos, añadir test y versionar el archivo acordado. No cambiarlo una vez congelado. |
 | T12 (#23) PET/SUV | PR #65 integrado; issue abierto | Verificar criterios: SUV correcto o conversión con metadatos, conservar SUV original, `log1p` y escalado robusto; revisar pruebas y cohortes de entrada antes de cerrar. |
 | T13 (#24) CT/geometría | Implementación integrada en los cambios de preprocesado; issue abierto | Verificar HU, resample isotrópico, recorte y alineación contra la cohorte elegida; completar evidencia/test y cierre del issue. |
-| T14 (#27) caché y revisión visual | PR #70 abierto con `CHANGES_REQUESTED` | Abel debe documentar quién revisó 2–3 casos por integrante (10 en total como mínimo), la corrida de caché y cómo se compartirá privadamente. El diff de capturas por sí solo no acredita esos criterios. |
+| T14 (#27) caché y revisión visual | PR #76 abierto; Ronald asume la tarea | Revision visual registrada. Falta generar cache local T12/T13, verificarla y compartir copia privada con inventario SHA-256. Checkpoints pertenecen a T18 (#18). |
 
 ### Fase 2 — Código base
 
@@ -73,7 +75,7 @@ No se puede cerrar hasta que T14 y T18 estén listos y pase T24.
 | Tarea | Estado/puerta | Para terminar |
 |---|---|---|
 | T24 (#28) smoke test de todos | Abierto; depende de T14 y T18 | Cada integrante prueba 2–4 casos/10–20 épocas en su cuenta GPU; registra loss, tiempo/época y VRAM. No lanzar entrenamientos largos antes de ver que aprende y reanuda. |
-| T25 (#31) PET+CT; T26 (#32) PET-only | Abiertos; dependen de T24 | Entrenar con mismo presupuesto/configuración, semilla 42 y checkpoints/logs; PET-only como ablación comparable. |
+| T25 (#31) PET+CT; T26 (#32) PET-only | Abiertos; dependen de T24 | Entrenar con mismo presupuesto/configuración, semilla 13 y checkpoints/logs; PET-only como ablación comparable. |
 | T27 (#34), T28 (#35) validación y congelación | Abiertos; dependen de T25 y T26 | Comparar en validación, revisar FP fisiológicos y congelar umbral/postprocesado de forma auditable. No usar test para seleccionar. |
 
 ### Fase 4 — Mejoras
@@ -81,7 +83,7 @@ No se puede cerrar hasta que T14 y T18 estén listos y pase T24.
 | Tarea | Estado/puerta | Para terminar |
 |---|---|---|
 | T29 (#20), T30 (#36) desalineación y entrenamiento | Abiertos; T29 depende T16; T30 depende T25/T29 | Aplicar perturbación solo a CT, testearlo y entrenar con configuración equivalente al baseline. |
-| T31 (#33) semilla 43 | Abierto; depende T24 | Correr baseline adicional y guardar resultados para variabilidad. Se puede recortar si aprieta el tiempo. |
+| T31 (#33) repeticion del baseline con semilla 13 | Abierto; depende T24 | Repetir baseline con semilla 13 para comprobar reproducibilidad; no mide diferencias entre ejecuciones del mismo seed y puede recortarse. |
 | T32 (#26) stress test sintético | Abierto; responsable Ronald; depende T19 | Generar shifts leve/moderado en CT y salidas por condición; no alterar PET/máscara. Acordar nombres/rutas de experimentos. |
 | T33 (#21) estadística | Abierto; responsable Abel; depende T22 | Wilcoxon pareado, bootstrap por paciente, Holm, IC95% y tamaño de efecto; probar con validación antes del test. |
 | T34/T35 (#29/#37) prior anatómico | Abiertos y opcionales | Solo iniciar si la ruta obligatoria progresa; no hacer exclusión rígida de órganos. |

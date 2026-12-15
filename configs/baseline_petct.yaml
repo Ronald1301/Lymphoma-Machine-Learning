@@ -1,11 +1,11 @@
 experiment: baseline_petct
-seed: 42
+seed: 13
 
 data:
-  manifest: data/manifest_lymphoma.csv
+  manifest: data/manifest.csv
   splits: data/splits/splits.json
   processed_dir: data/processed
-  fold: null
+  fold: null  # obligatorio para entrenar: 0-4
   modalities: [pet, ct]
 
 model:
@@ -33,9 +33,16 @@ training:
   loss:
     dice: 0.5
     bce: 0.5
+    smooth: 1.0
+    batch_dice: false
   amp: true
   checkpoint_dir: checkpoints/baseline_petct
   resume: true
+  selection:
+    metric: dice_minus_volume_penalty
+    fpv_penalty_per_ml: 0.001
+    fnv_penalty_per_ml: 0.001
+  sw_batch_size: 4
 
 augmentation:
   misalign:
@@ -47,6 +54,7 @@ augmentation:
 inference:
   overlap: 0.5
   threshold: 0.5
+  sw_batch_size: 4
 
 output:
   results_dir: results/baseline_petct
