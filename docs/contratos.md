@@ -10,7 +10,7 @@ Tarea: T03 (#5). Parte del borrador de `docs/planificacion/roadmap_pipeline.md` 
 |---|---|---|---|
 | [Manifiesto](#1-manifestcsv) | `data/manifest.csv` | T07 (Dylan), T08–T09 (Abel) | T11, T12–T14, T15 |
 | [Split](#2-splitsjson) | `data/splits/splits.json` | T11 (Agustin) | T15, T18, T19, T36 |
-| [Volúmenes procesados](#3-volúmenes-procesados) | `data/processed/<study_id>/` | T12 (Abel), T13 (Dylan), T14 (Abel) | T15, T19, T20–T22 |
+| [Volúmenes procesados](#3-volúmenes-procesados) | `data/processed/<study_id>/` | T12 (Abel), T13 (Dylan), T14 (Ronald) | T15, T19, T20–T22 |
 | [Predicciones](#4-predicciones) | `results/<exp>/pred/<study_id>.nii.gz` | T19 (Dylan) | T20–T22, T37–T41 |
 | [Métricas por paciente](#5-métricas-por-paciente) | `results/<exp>/metrics_per_patient.csv` | T20–T21 (Agustin), T22 (Ronald) | T33, T40 (Abel), T51 |
 | [Configuración](#6-configuración-por-experimento) | `configs/<exp>.yaml` | Quien lance el experimento | T15, T17–T19 |

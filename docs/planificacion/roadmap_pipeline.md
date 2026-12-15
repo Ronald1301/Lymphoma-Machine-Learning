@@ -325,7 +325,7 @@ Normalización anatómica y espacio común.
 
 #### T14 · Caché de volúmenes y verificación visual de 10 casos
 
-**Componente:** Datos · **Responsable:** Abel · **Revisor:** Ronald · **Esfuerzo:** M · **Depende de:** T12, T13
+**Componente:** Datos · **Responsable:** Ronald · **Revisor:** Agustin · **Esfuerzo:** M · **Depende de:** T12, T13
 
 Evitar repetir el preprocesado en cada sesión de GPU y comprobar que todo está bien alineado.
 

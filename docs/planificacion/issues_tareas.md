@@ -21,7 +21,7 @@ No hay roles fijos. El trabajo se agrupa por **componente** (lo que estamos cons
 | Componente | Ronald | Agustin | Dylan | Abel |
 |---|---|---|---|---|
 | **Base** | T01, T05*, T06, T23* | T02, T05*, T23* | T03, T04, T05*, T23* | T05*, T23* |
-| **Datos** | T10* | T10*, T11 | T07, T10*, T13 | T08, T09, T10*, T12, T14 |
+| **Datos** | T10*, T14 | T10*, T11 | T07, T10*, T13 | T08, T09, T10*, T12 |
 | **Modelo** | T17, T18, T34 | T29 | T15, T18, T19 | T16 |
 | **Entrenamiento** | T24*, T25 | T24*, T30 | T24*, T31 | T24*, T26, T35 |
 | **Evaluación** | T22, T27, T28, T32, T36, T42 | T20, T21, T37, T38 | T39 | T33, T40, T41 |
@@ -35,7 +35,7 @@ No hay roles fijos. El trabajo se agrupa por **componente** (lo que estamos cons
 | Fase | Ronald | Agustin | Dylan | Abel |
 |---|---|---|---|---|
 | **0 · Arranque** | T01, T05*, T06 | T02, T05* | T03, T04, T05* | T05* |
-| **1 · Datos** | T10* | T10*, T11 | T07, T10*, T13 | T08, T09, T10*, T12, T14 |
+| **1 · Datos** | T10*, T14 | T10*, T11 | T07, T10*, T13 | T08, T09, T10*, T12 |
 | **2 · Código base** | T17, T18, T22, T23* | T20, T21, T23* | T15, T18, T19, T23* | T16, T23* |
 | **3 · Baselines** | T24*, T25, T27, T28 | T24* | T24* | T24*, T26 |
 | **4 · Mejoras** | T32, T34 | T29, T30 | T31 | T33, T35 |
@@ -64,7 +64,7 @@ No hay roles fijos. El trabajo se agrupa por **componente** (lo que estamos cons
 |---|---|---|---|---|---|---|---|---|
 | 1 | 2-8 nov | 0 | Ronald | T01, T06 | T02 | T03, T04 | - | T05 |
 | 2 | 9-15 nov | 1, 2, 7 | Agustin | T17, T18 | T20, T48 | T07, T15, T18 | T08, T09, T16 | T10 |
-| 3 | 16-22 nov | 1, 2, 7 | Dylan | T22 | T11, T21 | T13, T19 | T12, T14 | T23 |
+| 3 | 16-22 nov | 1, 2, 7 | Dylan | T14, T22 | T11, T21 | T13, T19 | T12 | T23 |
 | 4 | 23 nov - 1 dic | 3, 4 | Abel | T25, T27, T28 | T29 | T31 | T26 | T24 |
 | 5 | 2-8 dic | 4, 7 | Ronald | T32, T34 (opc.) | T30, T49 | T31* | T33, T35 (opc.) | - |
 | 6 | 9-13 dic | 5, 6 | Agustin | T36, T46 | T37, T38, T45 | T39, T43 | T40, T41, T44 | - |
@@ -83,19 +83,19 @@ Las tareas **logísticas** (repo, entorno, contratos, convenciones, profesor, de
 
 | Persona | Logísticas | Técnicas |
 |---|---|---|
-| Ronald | T01, T06, T46, T52 | T17, T18, T22, T25, T27, T28, T32, T34 (opc.), T36, T42, T50 |
+| Ronald | T01, T06, T14, T46, T52 | T17, T18, T22, T25, T27, T28, T32, T34 (opc.), T36, T42, T50 |
 | Agustin | T02, T48 | T11, T20, T21, T29, T30, T37, T38, T45, T49 |
 | Dylan | T03, T04, T07 | T13, T15, T18, T19, T31, T39, T43, T47 (opc.), T51 |
-| Abel | T14, T53 | T08, T09, T12, T16, T26, T33, T35 (opc.), T40, T41, T44 |
+| Abel | T53 | T08, T09, T12, T16, T26, T33, T35 (opc.), T40, T41, T44 |
 
 ## Carga estimada por persona
 
 | Persona | Tareas | Logísticas (h) | Técnicas (h) | De todos (h) | **Total obligatorio (h)** | Opcionales (h) |
 |---|---:|---:|---:|---:|---:|---:|
-| Ronald | 21 | 17 | 78 | 11 | **106** | 16 |
+| Ronald | 22 | 25 | 78 | 11 | **114** | 16 |
 | Agustin | 17 | 16 | 88 | 11 | **115** | 0 |
 | Dylan | 18 | 22 | 80 | 11 | **113** | 16 |
-| Abel | 18 | 16 | 88 | 11 | **115** | 16 |
+| Abel | 17 | 8 | 88 | 11 | **107** | 16 |
 
 Esfuerzo: S ≈ 3 h, M ≈ 8 h, L ≈ 16 h (incluye esperas de entrenamiento). Es una estimación gruesa solo para balancear. Las tareas de todos reparten las horas por igual y las de varios responsables también. No incluye el tiempo semanal de coordinación (~2 h).
 
@@ -116,7 +116,7 @@ Esfuerzo: S ≈ 3 h, M ≈ 8 h, L ≈ 16 h (incluye esperas de entrenamiento). E
 | T11 | Implementar y congelar el split por paciente | 1 | Datos | Técnica | Agustin | Dylan | M | T09, T10 |
 | T12 | Preprocesado de PET: SUV, log1p y escalado robusto | 1 | Datos | Técnica | Abel | Ronald | M | T09 |
 | T13 | Preprocesado de CT y geometría: HU, resample a 3 mm y recorte de cuerpo | 1 | Datos | Técnica | Dylan | Abel | M | T09 |
-| T14 | Caché de volúmenes y verificación visual de 10 casos | 1 | Datos | Logística | Abel | Ronald | M | T12, T13 |
+| T14 | Caché de volúmenes y verificación visual de 10 casos | 1 | Datos | Logística | Ronald | Agustin | M | T12, T13 |
 | T15 | Dataset y DataLoader MONAI | 2 | Modelo | Técnica | Dylan | Abel | M | T03 |
 | T16 | Aumentaciones conjuntas | 2 | Modelo | Técnica | Abel | Ronald | M | T15 |
 | T17 | Modelo SegResNet compacto y variante PET-only | 2 | Modelo | Técnica | Ronald | Agustin | S | T15 |
@@ -361,8 +361,8 @@ Normalización anatómica y espacio común.
 
 ### T14 · Caché de volúmenes y verificación visual de 10 casos
 
-**Componente:** Datos · **Tipo:** Logística · **Responsable:** Abel · **Revisor:** Ronald · **Esfuerzo:** M (~8 h)  
-**Etiquetas:** `fase-1` `datos` `calidad` `logistica` `Abel`  
+**Componente:** Datos · **Tipo:** Logística · **Responsable:** Ronald · **Revisor:** Agustin · **Esfuerzo:** M (~8 h)
+**Etiquetas:** `fase-1` `datos` `calidad` `logistica` `Ronald`
 **Depende de:** T12, T13
 
 Evitar repetir el preprocesado en cada sesión de GPU y comprobar que todo está bien alineado.
