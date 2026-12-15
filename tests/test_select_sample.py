@@ -64,8 +64,8 @@ def test_stratified_sample_respects_seed_and_counts():
         "lung_cancer": 0.20,
         "negative": 0.20,
     }
-    a = stratified_sample(studies, 16, fractions, seed=42)
-    b = stratified_sample(studies, 16, fractions, seed=42)
+    a = stratified_sample(studies, 16, fractions, seed=13)
+    b = stratified_sample(studies, 16, fractions, seed=13)
     assert a["patient_id"].tolist() == b["patient_id"].tolist()
     counts = a["diagnosis_norm"].value_counts().to_dict()
     assert counts["lymphoma"] == 6
@@ -84,7 +84,7 @@ def test_to_sample_ids_columns_and_study_id():
 def test_select_sample_from_csv(tmp_path: Path):
     path = tmp_path / "meta.csv"
     _metadata_frame().to_csv(path, index=False)
-    sample = select_sample(path, n=10, seed=42)
+    sample = select_sample(path, n=10, seed=13)
     assert len(sample) == 10
     counts = sample["diagnosis"].value_counts().to_dict()
     assert counts == {"lymphoma": 8, "negative": 2}
@@ -93,9 +93,9 @@ def test_select_sample_from_csv(tmp_path: Path):
 def _base_and_completed(n_base: int = 8, n_total: int = 16):
     studies = baseline_studies(_metadata_frame())
     fractions = {"lymphoma": 0.5, "negative": 0.5}
-    base = to_sample_ids(stratified_sample(studies, n_base, fractions, seed=42))
+    base = to_sample_ids(stratified_sample(studies, n_base, fractions, seed=13))
     full = to_sample_ids(
-        complete_sample(studies, base, n_total, fractions, seed=42)
+        complete_sample(studies, base, n_total, fractions, seed=13)
     )
     return base, full
 
@@ -124,7 +124,7 @@ def test_complete_sample_rejects_unknown_patient():
     )
     try:
         complete_sample(
-            studies, existing, 10, {"lymphoma": 0.8, "negative": 0.2}, seed=42
+            studies, existing, 10, {"lymphoma": 0.8, "negative": 0.2}, seed=13
         )
     except ValueError as exc:
         assert "ausentes" in str(exc)
@@ -137,7 +137,7 @@ def test_complete_sample_rejects_n_smaller_than_existing():
     studies = baseline_studies(_metadata_frame())
     try:
         complete_sample(
-            studies, base, 4, {"lymphoma": 0.8, "negative": 0.2}, seed=42
+            studies, base, 4, {"lymphoma": 0.8, "negative": 0.2}, seed=13
         )
     except ValueError as exc:
         assert "supera n" in str(exc)

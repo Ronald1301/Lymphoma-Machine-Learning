@@ -45,7 +45,7 @@ El equipo son cuatro personas: **Ronald** (jefe del equipo), **Agustin**, **Dyla
 Reglas del reparto:
 
 1. Cada fase tiene tareas obligatorias de los cuatro; el script lo valida y se niega a correr si alguien queda fuera de una fase o componente.
-2. Todos entrenan: Ronald el baseline PET+CT, Abel el PET-only, Agustin la variante con desalineación y Dylan la semilla adicional del baseline; Ronald y Dylan escriben juntos la loss y el bucle (T18); además los cuatro corren el smoke test (T24).
+2. Todos entrenan: Ronald el baseline PET+CT, Abel el PET-only, Agustin la variante con desalineación y Dylan una repeticion del baseline con semilla 13; Ronald y Dylan escriben juntos la loss y el bucle (T18); además los cuatro corren el smoke test (T24).
 3. Cada PR lo revisa el siguiente en el anillo Ronald→Agustin→Dylan→Abel→Ronald, para que todos conozcan todo el código.
 4. **Coordinación rotativa semanal** (tablero, daily, desbloquear issues sin avance en 48 h, merges). Orden: Ronald, Agustin, Dylan, Abel, y se repite. Ronald, como jefe, tiene la decisión final y el contacto con el profesor.
 5. Las tareas se dividen en **logísticas** (repo, entorno, contratos, profesor, descarga, caché, documentación; repartidas parejo) y **técnicas** (el resto), cada una marcada con su tipo.
@@ -104,7 +104,7 @@ flowchart TD
 Para que los cuatro trabajen **en paralelo** sin bloquearse, acuerden estos formatos desde el primer día:
 
 - **`manifest.csv`**: `patient_id, study_id, diagnosis, date, pet_path, ct_path, mask_path, suv_available, n_lesions, tmtv_ml, include (bool), exclude_reason`.
-- **`splits.json`**: `{"seed": 42, "mode": "holdout|5fold", "train": [patient_id...], "val": [...], "test": [...], "folds": {...}}`. Los IDs son de **paciente**.
+- **`splits.json`**: `{"seed": 13, "mode": "holdout|5fold", "train": [patient_id...], "val": [...], "test": [...], "folds": {...}}`. Los IDs son de **paciente**.
 - **Volúmenes procesados**: NIfTI en el mismo espacio (3 mm isotrópico), PET en SUV original guardado aparte (`suv.nii.gz`) para métricas.
 - **Predicciones**: NIfTI binario con el mismo geometría que la máscara de referencia, nombrado `<study_id>.nii.gz`.
 - **Métricas por paciente**: CSV con una fila por `study_id` y columnas `dice, fpv_ml, fnv_ml, n_lesions_ref, n_lesions_pred, tp_lesions, fp_lesions, tmtv_ref_ml, tmtv_pred_ml`.
@@ -223,7 +223,7 @@ Reglas mínimas para no pisarse y para que todos conozcan todo el código.
 - [ ] Plantillas de issue y de PR
 - [ ] Ramas feat/<tema>; PR con revisión obligatoria del revisor asignado en el issue (el siguiente en la lista Ronald→Agustin→Dylan→Abel→Ronald); si el repo privado no permite proteger main, regla acordada de no hacer push directo
 - [ ] Rotación semanal del coordinador documentada en docs/trabajo_en_equipo.md
-- [ ] Utilidad set_seed() compartida con semilla 42
+- [ ] Utilidad set_seed() compartida con semilla 13
 
 #### T05 · Cuentas de cómputo y acceso a datos
 
@@ -299,7 +299,7 @@ Reunión corta de los cuatro: el esquema depende de cuántos pacientes de linfom
 Partición sin fuga, versionada. Desde aquí no se cambia.
 
 - [ ] Agrupar por paciente antes de dividir; estratificar por presencia de lesión y cuantiles de TMTV si hay metadatos
-- [ ] data/splits/splits.json con semilla 42, versionado en git
+- [ ] data/splits/splits.json con semilla 13, versionado en git
 - [ ] Test unitario: ningún paciente aparece en dos conjuntos
 
 #### T12 · Preprocesado de PET: SUV, log1p y escalado robusto
@@ -325,7 +325,7 @@ Normalización anatómica y espacio común.
 
 #### T14 · Caché de volúmenes y verificación visual de 10 casos
 
-**Componente:** Datos · **Responsable:** Abel · **Revisor:** Ronald · **Esfuerzo:** M · **Depende de:** T12, T13
+**Componente:** Datos · **Responsable:** Ronald · **Revisor:** Agustin · **Esfuerzo:** M · **Depende de:** T12, T13
 
 Evitar repetir el preprocesado en cada sesión de GPU y comprobar que todo está bien alineado.
 
@@ -445,7 +445,7 @@ Comprobar que el pipeline aprende y que funciona igual en las cuatro cuentas ant
 Modelo de referencia del proyecto.
 
 - [ ] configs/baseline_petct.yaml versionado
-- [ ] 150-250 épocas máximas con early stopping, semilla 42
+- [ ] 150-250 épocas máximas con early stopping, semilla 13
 - [ ] Logs y mejor checkpoint guardados (fuera de git, con enlace en results/)
 
 #### T26 · Entrenar comparador PET-only
@@ -478,7 +478,7 @@ Entender los errores y fijar el postprocesado antes de tocar el test.
 
 ### Fase 4 — Mejoras
 
-Hito: Variante con desalineación entrenada, semilla adicional y script de estadística listo. · Fecha límite: 2026-12-08
+Hito: Variante con desalineación entrenada, repeticion reproducible con semilla 13 y script de estadística listo. · Fecha límite: 2026-12-08
 
 #### T29 · Implementar aumentación de desalineación (solo CT)
 
@@ -499,13 +499,13 @@ Misma configuración que el baseline salvo la aumentación.
 - [ ] configs/misalign.yaml versionado
 - [ ] Logs y checkpoint guardados
 
-#### T31 · Semilla adicional del baseline PET+CT (variabilidad entre semillas)
+#### T31 · Repeticion reproducible del baseline PET+CT con semilla 13
 
 **Componente:** Entrenamiento · **Responsable:** Dylan · **Revisor:** Abel · **Esfuerzo:** L · **Depende de:** T24
 
-Estimar cuánto varía el resultado solo por la semilla, para no sobreinterpretar diferencias pequeñas. Si el cómputo falla, se recorta justo después de las tareas opcionales.
+Repetir el baseline PET+CT con semilla 13 para comprobar reproducibilidad; no estima variacion entre semillas. Si no hay computo disponible, se puede omitir esta tarea despues de las opcionales.
 
-- [ ] Mismo config que T25 con semilla 43
+- [ ] Repetir T25 con semilla 13 para comprobar reproducibilidad; no cuenta como una semilla independiente
 - [ ] Logs y checkpoint guardados; resultados disponibles para T40
 
 #### T32 · Generador de tests con desplazamiento sintético
@@ -593,7 +593,7 @@ Evaluar H4 a nivel de paciente.
 Ejecutar el script de T33 con los resultados de test.
 
 - [ ] Comparaciones pareadas con IC95%, tamaño de efecto y corrección de Holm
-- [ ] Variabilidad entre semillas (T31) incluida
+- [ ] Repeticion con semilla 13 (T31) documentada; no interpretarla como diferencias entre ejecuciones del mismo seed
 - [ ] Si el test tiene menos de 20 pacientes: solo estimaciones con IC, declaradas exploratorias
 
 #### T41 · Análisis de errores por tamaño y órgano

@@ -10,7 +10,7 @@ Tarea: T03 (#5). Parte del borrador de `docs/planificacion/roadmap_pipeline.md` 
 |---|---|---|---|
 | [Manifiesto](#1-manifestcsv) | `data/manifest.csv` | T07 (Dylan), T08–T09 (Abel) | T11, T12–T14, T15 |
 | [Split](#2-splitsjson) | `data/splits/splits.json` | T11 (Agustin) | T15, T18, T19, T36 |
-| [Volúmenes procesados](#3-volúmenes-procesados) | `data/processed/<study_id>/` | T12 (Abel), T13 (Dylan), T14 (Abel) | T15, T19, T20–T22 |
+| [Volúmenes procesados](#3-volúmenes-procesados) | `data/processed/<study_id>/` | T12 (Abel), T13 (Dylan), T14 (Ronald) | T15, T19, T20–T22 |
 | [Predicciones](#4-predicciones) | `results/<exp>/pred/<study_id>.nii.gz` | T19 (Dylan) | T20–T22, T37–T41 |
 | [Métricas por paciente](#5-métricas-por-paciente) | `results/<exp>/metrics_per_patient.csv` | T20–T21 (Agustin), T22 (Ronald) | T33, T40 (Abel), T51 |
 | [Configuración](#6-configuración-por-experimento) | `configs/<exp>.yaml` | Quien lance el experimento | T15, T17–T19 |
@@ -25,7 +25,7 @@ Tarea: T03 (#5). Parte del borrador de `docs/planificacion/roadmap_pipeline.md` 
 - **CSV.** UTF-8, separador coma, primera fila de cabecera, punto decimal. Los booleanos son `true` / `false`. Un valor desconocido o no aplicable es una celda vacía.
 - **Unidades.** Volúmenes en mL. SUV sin unidades. Espaciado en mm.
 - **NIfTI.** Siempre `.nii.gz`. NIfTI no admite float16, así que los volúmenes reales van en float32.
-- **Semilla.** 42 (regla 7 de `AGENTS.md`).
+- **Semilla.** 13 (regla 7 de `AGENTS.md`).
 
 ## 1. `manifest.csv`
 
@@ -55,11 +55,11 @@ PETCT_0011f3deaf,PETCT_0011f3deaf_10445,lymphoma,2003-03-23,data/raw/PETCT_0011f
 
 ## 2. `splits.json`
 
-Partición por **paciente**, nunca por estudio (regla 1). Se genera una vez con semilla 42 y no se modifica (reglas 1 y 2).
+Partición por **paciente**, nunca por estudio (regla 1). Se genera una vez con semilla 13 y no se modifica (reglas 1 y 2).
 
 ```json
 {
-  "seed": 42,
+  "seed": 13,
   "mode": "holdout",
   "train": ["PETCT_0011f3deaf", "PETCT_01140d52d8"],
   "val": ["PETCT_0117d7f11f"],
@@ -92,7 +92,7 @@ data/processed/<study_id>/
 ├── ct.nii.gz     # entrada del modelo
 ├── mask.nii.gz   # referencia
 ├── suv.nii.gz    # SUV sin normalizar, para métricas
-└── meta.json     # (propuesta) trazabilidad del preprocesado
+└── meta.json     # trazabilidad/hash de configuracion y geometria
 ```
 
 | Archivo | Tipo | Contenido |
@@ -107,7 +107,7 @@ Los cuatro volúmenes de un estudio comparten **la misma rejilla**: misma forma,
 - **Orientación:** **(propuesta)** RAS canónica (`nibabel.as_closest_canonical`).
 - **Interpolación:** lineal para PET, CT y SUV; vecino más cercano para la máscara.
 - **Parámetros (T13):** `target_spacing_mm`, `body_threshold_hu`, `margin_voxels` y los percentiles PET se leen de `configs/preprocess.yaml` (CLI `scripts/preprocess_study.py`). Los valores por defecto del módulo coinciden con ese archivo.
-- **`meta.json` (propuesta):** forma y afín originales, caja del recorte del cuerpo en la rejilla de 3 mm, percentiles usados en el escalado del PET y versión del código. Permite auditar el preprocesado y llevar una predicción de vuelta a la geometría original si hiciera falta.
+`meta.json` registra los IDs, parametros y hash del YAML de preprocesado, forma, espaciado de salida y nombres de los archivos fuente. Los cuatro NIfTI quedan en la rejilla procesada de 3 mm y son consumibles por T15.
 
 ## 4. Predicciones
 
@@ -150,7 +150,7 @@ Un YAML por experimento en `configs/`. Todo parámetro experimental va aquí y n
 
 ```yaml
 experiment: baseline_petct      # nombre único; da nombre a results/<exp>/ y checkpoints/<exp>/
-seed: 42
+seed: 13
 
 data:
   manifest: data/manifest.csv

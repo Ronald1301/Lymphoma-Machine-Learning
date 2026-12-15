@@ -29,7 +29,7 @@ CONFIG = load_split_config(ROOT / "configs" / "split.yaml")
 MANIFEST = ROOT / "data" / "manifest.csv"
 FROZEN = ROOT / "data" / "splits" / "splits.json"
 NEGATIVES_SHA256 = "5191f588bbfe06a618bd1a906363b87dfe90f4cae3c7734f5817b0a14fdf0821"
-FROZEN_SHA256 = "07a8b79e8db694c4a28955a321c1d4519c1da285250b71865fad0f0e1b883440"
+FROZEN_SHA256 = "8bfd9a621a5a083571019247502c098ae1f3719d77ad714f1ec2b2ade0bd7b0e"
 
 
 def _manifest(n_lymphoma: int, n_negative: int = 0) -> pd.DataFrame:
@@ -191,7 +191,7 @@ def test_cli_only_freezes_the_agreed_cohort(tmp_path: Path):
 
 def test_frozen_split_has_no_leakage():
     splits = json.loads(FROZEN.read_text(encoding="utf-8"))
-    assert splits["seed"] == 42 and len(splits["folds"]) == 5
+    assert splits["seed"] == 13 and len(splits["folds"]) == 5
     validate_splits(splits)
 
 

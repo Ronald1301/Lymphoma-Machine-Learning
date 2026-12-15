@@ -53,13 +53,13 @@ python scripts/create_issues.py --dry-run   # validar el reparto de tareas (no t
 
 ## Reglas del proyecto (no negociables)
 
-1. **Split por paciente**, nunca por estudio ni por corte. Se congela una vez (`data/splits/splits.json`, semilla 42) y no se cambia.
+1. **Split por paciente**, nunca por estudio ni por corte. Se congela una vez (`data/splits/splits.json`, semilla 13) y no se cambia.
 2. **El test se usa una sola vez**, al final (T36). Nunca para elegir hiperparámetros, umbral ni postprocesado.
 3. **Ningún número escrito a mano** en el informe: todo sale de archivos en `results/` generados por script.
 4. **No se comparan Dice de datasets distintos** como si fueran equivalentes.
 5. Partición: 5-fold CV por paciente + hold-out de test del 15 % (T10, ver `docs/decisiones.md`).
 6. Con menos de 20 pacientes en test, los resultados son **exploratorios** (estimaciones con IC, sin sobreinterpretar p).
-7. Semilla fija 42 (`set_seed()` compartida). Las semillas adicionales son 43.
+7. Semilla fija 13 (`set_seed()` compartida), por decision global de Ronald del 2026-12-14.
 8. La aumentación de desalineación se aplica **solo a la CT**, nunca a PET ni a la máscara.
 
 ## Convenciones técnicas

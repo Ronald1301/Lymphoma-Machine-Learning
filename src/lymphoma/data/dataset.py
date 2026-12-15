@@ -26,7 +26,7 @@ from monai.transforms import (
 
 from lymphoma.data.augmentations import build_augmentation_transform
 
-DEFAULT_SEED = 42
+DEFAULT_SEED = 13
 
 
 def _repo_root(repo_root: Path | None = None) -> Path:

@@ -11,7 +11,7 @@ No hay roles fijos. El trabajo se agrupa por **componente** (lo que estamos cons
 
 1. **Todos en todas las fases.** Cada fase tiene tareas obligatorias de Ronald, Agustin, Dylan y Abel.
 2. **Todos en todos los componentes.** Cada persona escribe una parte de los datos, del modelo, de las métricas y del despliegue.
-3. **Todos entrenan.** Ronald el baseline PET+CT, Abel el PET-only, Agustin la variante con desalineación y Dylan la semilla adicional del baseline; Ronald y Dylan escriben juntos la loss y el bucle (T18). Además todos corren el smoke test en su cuenta (T24). El prior anatómico (T34-T35) es opcional.
+3. **Todos entrenan.** Ronald el baseline PET+CT, Abel el PET-only, Agustin la variante con desalineación y Dylan una repeticion del baseline con semilla 13; Ronald y Dylan escriben juntos la loss y el bucle (T18). Además todos corren el smoke test en su cuenta (T24). El prior anatómico (T34-T35) es opcional.
 4. **Revisión en anillo.** Cada PR lo revisa el siguiente en la lista Ronald→Agustin→Dylan→Abel→Ronald. Así todos conocen el código de todos.
 5. **Coordinación rotativa.** Cada semana coordina una persona: mantiene el tablero, convoca el daily de 10 min, desbloquea issues sin avance en 48 h y hace merge de PRs aprobados. Rota Ronald→Agustin→Dylan→Abel.
 6. **Tareas de todos** (marcadas con `*` en las tablas): decisiones y trabajos que hacemos todos (cuentas, partición, smoke test, tests, verificación cruzada, entrega).
@@ -21,7 +21,7 @@ No hay roles fijos. El trabajo se agrupa por **componente** (lo que estamos cons
 | Componente | Ronald | Agustin | Dylan | Abel |
 |---|---|---|---|---|
 | **Base** | T01, T05*, T06, T23* | T02, T05*, T23* | T03, T04, T05*, T23* | T05*, T23* |
-| **Datos** | T10* | T10*, T11 | T07, T10*, T13 | T08, T09, T10*, T12, T14 |
+| **Datos** | T10*, T14 | T10*, T11 | T07, T10*, T13 | T08, T09, T10*, T12 |
 | **Modelo** | T17, T18, T34 | T29 | T15, T18, T19 | T16 |
 | **Entrenamiento** | T24*, T25 | T24*, T30 | T24*, T31 | T24*, T26, T35 |
 | **Evaluación** | T22, T27, T28, T32, T36, T42 | T20, T21, T37, T38 | T39 | T33, T40, T41 |
@@ -35,7 +35,7 @@ No hay roles fijos. El trabajo se agrupa por **componente** (lo que estamos cons
 | Fase | Ronald | Agustin | Dylan | Abel |
 |---|---|---|---|---|
 | **0 · Arranque** | T01, T05*, T06 | T02, T05* | T03, T04, T05* | T05* |
-| **1 · Datos** | T10* | T10*, T11 | T07, T10*, T13 | T08, T09, T10*, T12, T14 |
+| **1 · Datos** | T10*, T14 | T10*, T11 | T07, T10*, T13 | T08, T09, T10*, T12 |
 | **2 · Código base** | T17, T18, T22, T23* | T20, T21, T23* | T15, T18, T19, T23* | T16, T23* |
 | **3 · Baselines** | T24*, T25, T27, T28 | T24* | T24* | T24*, T26 |
 | **4 · Mejoras** | T32, T34 | T29, T30 | T31 | T33, T35 |
@@ -51,7 +51,7 @@ No hay roles fijos. El trabajo se agrupa por **componente** (lo que estamos cons
 | 1 | Datos | 2026-11-09 | **2026-11-22** | Split por paciente congelado y 10 casos preprocesados verificados visualmente. |
 | 2 | Código base | 2026-11-09 | **2026-11-22** | Loader, modelo, loss, inferencia y métricas con tests pasando. |
 | 3 | Baselines | 2026-11-23 | **2026-12-01** | Baseline PET+CT y comparador PET-only entrenados; umbral y postprocesado congelados. |
-| 4 | Mejoras | 2026-12-02 | **2026-12-08** | Variante con desalineación entrenada, semilla adicional y script de estadística listo. |
+| 4 | Mejoras | 2026-12-02 | **2026-12-08** | Variante con desalineación entrenada, repeticion reproducible con semilla 13 y script de estadística listo. |
 | 5 | Evaluación | 2026-12-09 | **2026-12-13** | Test ejecutado una sola vez; métricas, estadística y análisis de errores listos. |
 | 6 | Despliegue | 2026-12-09 | **2026-12-15** | ONNX validado, benchmark CPU y documentación; NPU solo si se mide. |
 | 7 | Informe y entrega | 2026-11-09 | **2026-12-20** | Informe verificado, repo reproducible y presentación lista. Colchón: 21-31 dic. |
@@ -64,7 +64,7 @@ No hay roles fijos. El trabajo se agrupa por **componente** (lo que estamos cons
 |---|---|---|---|---|---|---|---|---|
 | 1 | 2-8 nov | 0 | Ronald | T01, T06 | T02 | T03, T04 | - | T05 |
 | 2 | 9-15 nov | 1, 2, 7 | Agustin | T17, T18 | T20, T48 | T07, T15, T18 | T08, T09, T16 | T10 |
-| 3 | 16-22 nov | 1, 2, 7 | Dylan | T22 | T11, T21 | T13, T19 | T12, T14 | T23 |
+| 3 | 16-22 nov | 1, 2, 7 | Dylan | T14, T22 | T11, T21 | T13, T19 | T12 | T23 |
 | 4 | 23 nov - 1 dic | 3, 4 | Abel | T25, T27, T28 | T29 | T31 | T26 | T24 |
 | 5 | 2-8 dic | 4, 7 | Ronald | T32, T34 (opc.) | T30, T49 | T31* | T33, T35 (opc.) | - |
 | 6 | 9-13 dic | 5, 6 | Agustin | T36, T46 | T37, T38, T45 | T39, T43 | T40, T41, T44 | - |
@@ -73,7 +73,7 @@ No hay roles fijos. El trabajo se agrupa por **componente** (lo que estamos cons
 
 `*` = continúa de la semana anterior.
 
-**Si el calendario se aprieta, se recorta en este orden:** T47 (INT8/NPU) → T34-T35 (prior anatómico) → T31 (semilla adicional). No se recortan: split por paciente, test una sola vez, PET-only, métricas por lesión y TMTV, ni el smoke test de todos.
+**Si el calendario se aprieta, se recorta en este orden:** T47 (INT8/NPU) → T34-T35 (prior anatómico) → T31 (repeticion de reproducibilidad con semilla 13). No se recortan: split por paciente, test una sola vez, PET-only, métricas por lesión y TMTV, ni el smoke test de todos.
 
 **Exámenes y otras entregas:** este calendario no los conoce. Si hay semanas con parciales, muevan las fases 3-4 (donde el cómputo es la limitación) y no las de escritura.
 
@@ -83,19 +83,19 @@ Las tareas **logísticas** (repo, entorno, contratos, convenciones, profesor, de
 
 | Persona | Logísticas | Técnicas |
 |---|---|---|
-| Ronald | T01, T06, T46, T52 | T17, T18, T22, T25, T27, T28, T32, T34 (opc.), T36, T42, T50 |
+| Ronald | T01, T06, T14, T46, T52 | T17, T18, T22, T25, T27, T28, T32, T34 (opc.), T36, T42, T50 |
 | Agustin | T02, T48 | T11, T20, T21, T29, T30, T37, T38, T45, T49 |
 | Dylan | T03, T04, T07 | T13, T15, T18, T19, T31, T39, T43, T47 (opc.), T51 |
-| Abel | T14, T53 | T08, T09, T12, T16, T26, T33, T35 (opc.), T40, T41, T44 |
+| Abel | T53 | T08, T09, T12, T16, T26, T33, T35 (opc.), T40, T41, T44 |
 
 ## Carga estimada por persona
 
 | Persona | Tareas | Logísticas (h) | Técnicas (h) | De todos (h) | **Total obligatorio (h)** | Opcionales (h) |
 |---|---:|---:|---:|---:|---:|---:|
-| Ronald | 21 | 17 | 78 | 11 | **106** | 16 |
+| Ronald | 22 | 25 | 78 | 11 | **114** | 16 |
 | Agustin | 17 | 16 | 88 | 11 | **115** | 0 |
 | Dylan | 18 | 22 | 80 | 11 | **113** | 16 |
-| Abel | 18 | 16 | 88 | 11 | **115** | 16 |
+| Abel | 17 | 8 | 88 | 11 | **107** | 16 |
 
 Esfuerzo: S ≈ 3 h, M ≈ 8 h, L ≈ 16 h (incluye esperas de entrenamiento). Es una estimación gruesa solo para balancear. Las tareas de todos reparten las horas por igual y las de varios responsables también. No incluye el tiempo semanal de coordinación (~2 h).
 
@@ -116,7 +116,7 @@ Esfuerzo: S ≈ 3 h, M ≈ 8 h, L ≈ 16 h (incluye esperas de entrenamiento). E
 | T11 | Implementar y congelar el split por paciente | 1 | Datos | Técnica | Agustin | Dylan | M | T09, T10 |
 | T12 | Preprocesado de PET: SUV, log1p y escalado robusto | 1 | Datos | Técnica | Abel | Ronald | M | T09 |
 | T13 | Preprocesado de CT y geometría: HU, resample a 3 mm y recorte de cuerpo | 1 | Datos | Técnica | Dylan | Abel | M | T09 |
-| T14 | Caché de volúmenes y verificación visual de 10 casos | 1 | Datos | Logística | Abel | Ronald | M | T12, T13 |
+| T14 | Caché de volúmenes y verificación visual de 10 casos | 1 | Datos | Logística | Ronald | Agustin | M | T12, T13 |
 | T15 | Dataset y DataLoader MONAI | 2 | Modelo | Técnica | Dylan | Abel | M | T03 |
 | T16 | Aumentaciones conjuntas | 2 | Modelo | Técnica | Abel | Ronald | M | T15 |
 | T17 | Modelo SegResNet compacto y variante PET-only | 2 | Modelo | Técnica | Ronald | Agustin | S | T15 |
@@ -133,7 +133,7 @@ Esfuerzo: S ≈ 3 h, M ≈ 8 h, L ≈ 16 h (incluye esperas de entrenamiento). E
 | T28 | Revisión de falsos positivos fisiológicos y congelar umbral/postprocesado | 3 | Evaluación | Técnica | Ronald | Agustin | M | T25, T26 |
 | T29 | Implementar aumentación de desalineación (solo CT) | 4 | Modelo | Técnica | Agustin | Dylan | M | T16 |
 | T30 | Entrenar variante con desalineación | 4 | Entrenamiento | Técnica | Agustin | Dylan | L | T25, T29 |
-| T31 | Semilla adicional del baseline PET+CT (variabilidad entre semillas) | 4 | Entrenamiento | Técnica | Dylan | Abel | L | T24 |
+| T31 | Repeticion reproducible del baseline PET+CT con semilla 13 | 4 | Entrenamiento | Técnica | Dylan | Abel | L | T24 |
 | T32 | Generador de tests con desplazamiento sintético | 4 | Evaluación | Técnica | Ronald | Agustin | M | T19 |
 | T33 | Script de estadística comparativa | 4 | Evaluación | Técnica | Abel | Ronald | M | T22 |
 | T34 | Precalcular máscaras de TotalSegmentator *(opc.)* | 4 | Modelo | Técnica | Ronald | Agustin | L | T14 |
@@ -240,7 +240,7 @@ Reglas mínimas para no pisarse y para que todos conozcan todo el código.
 - [ ] Plantillas de issue y de PR
 - [ ] Ramas feat/<tema>; PR con revisión obligatoria del revisor asignado en el issue (el siguiente en la lista Ronald→Agustin→Dylan→Abel→Ronald); si el repo privado no permite proteger main, regla acordada de no hacer push directo
 - [ ] Rotación semanal del coordinador documentada en docs/trabajo_en_equipo.md
-- [ ] Utilidad set_seed() compartida con semilla 42
+- [ ] Utilidad set_seed() compartida con semilla 13
 
 ### T05 · Cuentas de cómputo y acceso a datos
 
@@ -331,7 +331,7 @@ Reunión corta de los cuatro: el esquema depende de cuántos pacientes de linfom
 Partición sin fuga, versionada. Desde aquí no se cambia.
 
 - [ ] Agrupar por paciente antes de dividir; estratificar por presencia de lesión y cuantiles de TMTV si hay metadatos
-- [ ] data/splits/splits.json con semilla 42, versionado en git
+- [ ] data/splits/splits.json con semilla 13, versionado en git
 - [ ] Test unitario: ningún paciente aparece en dos conjuntos
 
 ### T12 · Preprocesado de PET: SUV, log1p y escalado robusto
@@ -361,8 +361,8 @@ Normalización anatómica y espacio común.
 
 ### T14 · Caché de volúmenes y verificación visual de 10 casos
 
-**Componente:** Datos · **Tipo:** Logística · **Responsable:** Abel · **Revisor:** Ronald · **Esfuerzo:** M (~8 h)  
-**Etiquetas:** `fase-1` `datos` `calidad` `logistica` `Abel`  
+**Componente:** Datos · **Tipo:** Logística · **Responsable:** Ronald · **Revisor:** Agustin · **Esfuerzo:** M (~8 h)
+**Etiquetas:** `fase-1` `datos` `calidad` `logistica` `Ronald`
 **Depende de:** T12, T13
 
 Evitar repetir el preprocesado en cada sesión de GPU y comprobar que todo está bien alineado.
@@ -511,7 +511,7 @@ Comprobar que el pipeline aprende y que funciona igual en las cuatro cuentas ant
 Modelo de referencia del proyecto.
 
 - [ ] configs/baseline_petct.yaml versionado
-- [ ] 150-250 épocas máximas con early stopping, semilla 42
+- [ ] 150-250 épocas máximas con early stopping, semilla 13
 - [ ] Logs y mejor checkpoint guardados (fuera de git, con enlace en results/)
 
 ### T26 · Entrenar comparador PET-only
@@ -553,7 +553,7 @@ Entender los errores y fijar el postprocesado antes de tocar el test.
 ## Fase 4 - Mejoras
 
 **Milestone:** `Fase 4 - Mejoras` · **Inicio:** 2026-12-02 · **Fecha límite:** 2026-12-08  
-**Objetivo:** Variante con desalineación entrenada, semilla adicional y script de estadística listo.
+**Objetivo:** Variante con desalineación entrenada, repeticion reproducible con semilla 13 y script de estadística listo.
 
 ### T29 · Implementar aumentación de desalineación (solo CT)
 
@@ -578,15 +578,15 @@ Misma configuración que el baseline salvo la aumentación.
 - [ ] configs/misalign.yaml versionado
 - [ ] Logs y checkpoint guardados
 
-### T31 · Semilla adicional del baseline PET+CT (variabilidad entre semillas)
+### T31 · Repeticion reproducible del baseline PET+CT con semilla 13
 
 **Componente:** Entrenamiento · **Tipo:** Técnica · **Responsable:** Dylan · **Revisor:** Abel · **Esfuerzo:** L (~16 h)  
 **Etiquetas:** `fase-4` `entrenamiento` `Dylan`  
 **Depende de:** T24
 
-Estimar cuánto varía el resultado solo por la semilla, para no sobreinterpretar diferencias pequeñas. Si el cómputo falla, se recorta justo después de las tareas opcionales.
+Repetir el baseline PET+CT con semilla 13 para comprobar reproducibilidad; no estima variacion entre semillas. Si no hay computo disponible, se puede omitir esta tarea despues de las opcionales.
 
-- [ ] Mismo config que T25 con semilla 43
+- [ ] Repetir T25 con semilla 13 para comprobar reproducibilidad; no cuenta como una semilla independiente
 - [ ] Logs y checkpoint guardados; resultados disponibles para T40
 
 ### T32 · Generador de tests con desplazamiento sintético
@@ -695,7 +695,7 @@ Evaluar H4 a nivel de paciente.
 Ejecutar el script de T33 con los resultados de test.
 
 - [ ] Comparaciones pareadas con IC95%, tamaño de efecto y corrección de Holm
-- [ ] Variabilidad entre semillas (T31) incluida
+- [ ] Repeticion con semilla 13 (T31) documentada; no interpretarla como diferencias entre ejecuciones del mismo seed
 - [ ] Si el test tiene menos de 20 pacientes: solo estimaciones con IC, declaradas exploratorias
 
 ### T41 · Análisis de errores por tamaño y órgano

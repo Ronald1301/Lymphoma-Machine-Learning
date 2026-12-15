@@ -29,3 +29,6 @@ __pycache__/
 *.nii.gz
 
 # Salidas locales reproducibles pueden añadirse selectivamente a results/
+
+# Checkpoints and fold caches are local/cloud artifacts
+/cache/

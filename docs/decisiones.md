@@ -29,6 +29,9 @@ Ronald estima que la fecha de entrega será a principios de enero. Es una estima
 - [ ] Confirmar fecha de entrega (la estimación actual es principios de enero) y formato del informe.
 - [ ] Registrar aquí la respuesta y la fecha de confirmación.
 
+## Semilla global - decision del 2026-12-14
+
+Ronald decidio usar la semilla 13 en el proyecto. Se actualizaron las configuraciones, los valores por defecto, las pruebas y la documentacion. El split de 144 pacientes se regenero desde el mismo manifiesto y cambio la asignacion de test y folds. El equipo debe usar el nuevo `data/splits/splits.json` y no mezclar resultados de la version anterior. La semilla 42 en `docs/reproducibilidad/licencia_datos.md` es procedencia historica del muestreo de la cohorte, no una semilla de entrenamiento.
 ## T10 — Esquema de partición
 
 **Estado:** acordado, según comunicó Agustin el 2026-12-13. Cada integrante lo confirma en el PR o en el issue #17.
@@ -41,7 +44,7 @@ Ronald estima que la fecha de entrega será a principios de enero. Es una estima
 2. **Cohorte:** los 144 pacientes con linfoma de `data/manifest.csv`, con un estudio basal por paciente.
 3. **Test:** 22 pacientes (15 %), fuera de los cinco folds. Se usa una sola vez, en T36.
 4. **Desarrollo:** los otros 122 pacientes, en 5 folds. Cada uno está en validación exactamente una vez.
-5. **Estratificación:** por presencia de lesión y cuartiles de TMTV, con semilla 42.
+5. **Estratificación:** por presencia de lesión y cuartiles de TMTV, con semilla 13.
 6. **Controles negativos:** los 36 pacientes sin lesiones quedan fuera de los folds y del test. Ver [más abajo](#por-qué-los-negativos-no-se-entrenan).
 
 Esta decisión sustituye a la regla anterior, que fijaba 70/15/15 con 120 pacientes o más. Se actualizan con ella `AGENTS.md`, `docs/contratos.md` y el plan experimental.
