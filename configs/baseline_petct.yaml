@@ -47,6 +47,7 @@ augmentation:
 inference:
   overlap: 0.5
   threshold: 0.5
+  sw_batch_size: 4
 
 output:
   results_dir: results/baseline_petct
