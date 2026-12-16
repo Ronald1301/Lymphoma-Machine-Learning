@@ -76,6 +76,21 @@ def _parse_bool(value: str, field: str) -> bool:
     raise ValueError(f"Missing or invalid {field} value: {value!r}")
 
 
+def _is_expected_empty_negative_mask(
+    row: dict[str, str], reasons: list[str]
+) -> bool:
+    """Allow an empty lesion mask only for a labeled negative control."""
+    if reasons != ["Empty mask"]:
+        return False
+    diagnosis = _column(row, ("diagnosis",)).strip().casefold()
+    lesion_count = _column(row, ("n_lesions", "number_of_lesions"))
+    try:
+        no_lesions = float(lesion_count) == 0.0
+    except (TypeError, ValueError):
+        no_lesions = False
+    return diagnosis == "negative" and no_lesions
+
+
 def _safe_cache_name(identifier: str) -> str:
     safe = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", identifier.strip()).strip(" .")
     if not safe or safe in {".", ".."}:
@@ -134,8 +149,10 @@ def _process_row(
 
     qc_study = Study(study.study_id, study.patient_id, study.pet_path, study.ct_path, study.mask_path)
     qc_result = check_study(qc_study)
-    if qc_result.reasons:
+    if qc_result.reasons and not _is_expected_empty_negative_mask(row, qc_result.reasons):
         return "skipped", "; ".join(qc_result.reasons)
+    if qc_result.reasons:
+        LOGGER.info("Accepting an empty mask for negative control %s", study.study_id)
 
     try:
         suv_flag = _column(row, ("suv_available", "SUV available"))
