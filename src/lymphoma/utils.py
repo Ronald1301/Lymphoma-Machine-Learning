@@ -4,7 +4,7 @@ import random
 import numpy as np
 import torch
 
-DEFAULT_SEED = 42
+DEFAULT_SEED = 13
 
 def set_seed(seed: int = DEFAULT_SEED) -> None:
     """Fija la semilla de Python, NumPy y PyTorch (CPU y GPU).
