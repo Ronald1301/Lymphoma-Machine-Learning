@@ -365,11 +365,14 @@ Normalización anatómica y espacio común.
 **Etiquetas:** `fase-1` `datos` `calidad` `logistica` `Ronald`
 **Depende de:** T12, T13
 
-Evitar repetir el preprocesado en cada sesión de GPU y comprobar que todo está bien alineado.
+Evitar repetir el preprocesado y usar la caché compartida desde Kaggle o Colab sin mantener una copia completa en las laptops.
 
-- [ ] Caché en data/processed/ con una corrida del pipeline completo
-- [ ] 10 casos revisados visualmente (PET, CT y máscara superpuestos); cada integrante revisa 2-3 y deja su captura en el issue
-- [ ] Caché subida a un dataset privado de Kaggle/Drive para usarla desde las sesiones de GPU de todos
+- [x] Caché completa generada con T12/T13 y subida a `cache/` en Hugging Face; inventario y procedencia publicados para 180 estudios (11,259,435,956 bytes; revisión y evidencia en el issue #27)
+- [x] Diez o más casos revisados visualmente con PET, CT y máscara; evidencia registrada en el issue #27
+- [ ] En Kaggle o Colab, descargar a almacenamiento temporal únicamente train+validation del fold acordado, validar tamaño y SHA-256 de todos los archivos y confirmar que T15 consume un batch
+- [ ] Registrar en el issue #27 la salida del smoke test, fold, revisión de Hugging Face y tamaño preparado; cerrar T14 tras confirmarlo
+
+La copia completa permanece en Hugging Face. `data/processed/` solo se crea en el almacenamiento efímero de la sesión cloud; el selector no descarga el test. No se requiere copia local en laptops ni dataset privado adicional de Kaggle/Drive.
 
 ---
 

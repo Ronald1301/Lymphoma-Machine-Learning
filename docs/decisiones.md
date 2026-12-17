@@ -86,3 +86,13 @@ Cambiar estos dos puntos no afecta a `splits.json`.
 - [ ] Control de calidad (T09) ejecutado sobre los 144 pacientes, con `results/qc_report.md` versionado. El issue #16 está cerrado, pero el informe no está en el repositorio.
 
 Si el control de calidad descarta un estudio, se marca con `include = false` en el manifiesto y `splits.json` no se toca.
+
+## T14 — Ubicación y consumo de la caché
+
+**Estado:** decisión operativa de Ronald, 2026-12-17; falta validación del consumo con T15 en Kaggle o Colab.
+
+1. La copia completa y compartida de los volúmenes procesados permanece en `cache/` del dataset público `lymphoma-ml-uh/fdg-pet-ct-lesions`. Esa copia contiene 180 estudios y ocupa 11,259,435,956 bytes según la verificación de Kaggle.
+2. No se mantiene una copia persistente de la caché en las laptops. Hugging Face es la fuente de referencia para el equipo.
+3. Cada sesión de Kaggle/Colab descarga a su espacio temporal únicamente los estudios train/validation del fold, verifica todos los archivos contra los SHA-256 del inventario y los deja en `data/processed/` para el DataLoader MONAI existente. El test y los pacientes fuera de los folds no se descargan.
+4. La caché derivada también es pública porque el dataset de Hugging Face es público. Tokens de lectura/escritura se guardan como secretos y no se versionan.
+5. La ejecución del fetcher y un batch real de T15 en la nube son evidencia pendiente antes de cerrar T14 (#27). Los checkpoints y resultados se guardan aparte y corresponden a T18.
