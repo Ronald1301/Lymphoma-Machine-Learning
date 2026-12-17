@@ -222,10 +222,10 @@ def _cleanup_batch(downloaded: list[Path], study_ids: list[str]) -> None:
 
 
 def _read_tokens() -> tuple[str, str]:
-    read_token = os.environ.get("HP_TOKEN", "").strip()
+    read_token = os.environ.get("HF_TOKEN", "").strip()
     write_token = os.environ.get("HF_TOKEN_W", "").strip()
     if not read_token or not write_token:
-        raise RuntimeError("Set HP_TOKEN and HF_TOKEN_W through Kaggle Secrets.")
+        raise RuntimeError("Set HF_TOKEN and HF_TOKEN_W through Kaggle Secrets.")
     return read_token, write_token
 
 
