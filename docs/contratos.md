@@ -104,6 +104,8 @@ data/processed/<study_id>/
 
 Los cuatro volúmenes de un estudio comparten **la misma rejilla**: misma forma, misma matriz afín, espaciado de 3 mm isotrópico y el mismo recorte del cuerpo.
 
+En Kaggle y Colab, `data/processed/<study_id>/` es almacenamiento temporal de la sesión, poblado desde la caché compartida en Hugging Face para los pacientes train/validation del fold activo. Hugging Face conserva la copia completa; no se mantiene ni se exige una copia completa en las laptops. El test no se descarga para entrenamiento/validación.
+
 - **Orientación:** **(propuesta)** RAS canónica (`nibabel.as_closest_canonical`).
 - **Interpolación:** lineal para PET, CT y SUV; vecino más cercano para la máscara.
 - **Parámetros (T13):** `target_spacing_mm`, `body_threshold_hu`, `margin_voxels` y los percentiles PET se leen de `configs/preprocess.yaml` (CLI `scripts/preprocess_study.py`). Los valores por defecto del módulo coinciden con ese archivo.

@@ -52,7 +52,7 @@ El sample disponible contiene 60 pacientes: 48 con diagnóstico de linfoma y 12 
 | T11 (#22) split por paciente | Abierto; responsable Agustín; depende de T09 y T10 | Implementar con semilla 13, comprobar disyunción de pacientes entre conjuntos, añadir test y versionar el archivo acordado. No cambiarlo una vez congelado. |
 | T12 (#23) PET/SUV | PR #65 integrado; issue abierto | Verificar criterios: SUV correcto o conversión con metadatos, conservar SUV original, `log1p` y escalado robusto; revisar pruebas y cohortes de entrada antes de cerrar. |
 | T13 (#24) CT/geometría | Implementación integrada en los cambios de preprocesado; issue abierto | Verificar HU, resample isotrópico, recorte y alineación contra la cohorte elegida; completar evidencia/test y cierre del issue. |
-| T14 (#27) caché y revisión visual | PR #76 abierto; Ronald asume la tarea | Revision visual registrada. Falta generar cache local T12/T13, verificarla y compartir copia privada con inventario SHA-256. Checkpoints pertenecen a T18 (#18). |
+| T14 (#27) caché y revisión visual | Caché completa pública en Hugging Face: 180 estudios, 11,259,435,956 bytes; inventario/procedencia y revisión visual disponibles | Falta ejecutar en Kaggle/Colab el fetcher del fold y el smoke test del DataLoader T15; debe comprobar SHA-256 de cada archivo y dejar revisión, fold y tamaño en #27. No se requiere copia persistente local ni dataset privado adicional. Checkpoints pertenecen a T18 (#18). |
 
 ### Fase 2 — Código base
 
