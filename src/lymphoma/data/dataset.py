@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 import pandas as pd
-from monai.data import CacheDataset, DataLoader, Dataset
+from monai.data import CacheDataset, DataLoader, Dataset, pad_list_data_collate
 from monai.transforms import (
     Compose,
     ConcatItemsd,
@@ -345,6 +345,7 @@ def build_dataloader(
         num_workers=int(num_workers),
         generator=generator,
         worker_init_fn=_seed_worker if int(num_workers) > 0 else None,
+        collate_fn=pad_list_data_collate,
     )
 
 
