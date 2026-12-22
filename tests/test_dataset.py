@@ -189,6 +189,25 @@ def test_build_dataloader_train_yields_patches_with_expected_shape_and_channels(
     assert batch["study_id"][0] in {"P001_01", "P002_01", "P003_01"}
 
 
+@pytest.mark.parametrize("modalities", [("pet",), ("pet", "ct")])
+def test_train_batches_patches_from_different_volume_shapes(tmp_path: Path, modalities):
+    manifest, _, processed = _sample_fixture(tmp_path)
+    _make_processed_case(processed, "P002_01", shape=(24, 30, 36))
+    records = build_study_records(
+        load_manifest(manifest), ["P001", "P002"], processed, modalities=modalities
+    )
+    loader = build_dataloader(
+        records, train=True, batch_size=2, num_samples=2, patch_size=(16, 16, 16),
+        modalities=modalities,
+    )
+
+    batch = next(iter(loader))
+    assert batch["image"].shape == (4, len(modalities), 16, 16, 16)
+    assert batch["mask"].shape == (4, 1, 16, 16, 16)
+    assert sorted(batch["patient_id"]) == ["P001", "P001", "P002", "P002"]
+    assert "pet" not in batch and "ct" not in batch
+
+
 def test_augmentations_are_included_only_for_training():
     train_transforms = build_transforms(train=True)
     validation_transforms = build_transforms(train=False)
