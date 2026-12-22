@@ -227,6 +227,55 @@ def test_augmentations_are_included_only_for_training():
     )
 
 
+def test_check_cached_fold_quick_and_full(tmp_path: Path, capsys):
+    import yaml
+    from lymphoma.data.check_fold import check_fold
+
+    manifest, splits, processed = _sample_fixture(tmp_path)
+    manifest.rename(manifest.with_name("manifest.csv"))
+    fold = {"train": ["P001", "P002", "P003"], "val": ["P004"]}
+    split = {"mode": "5fold", "folds": {"2": fold}, "test": ["P005"]}
+    _write_splits(splits, split)
+    _make_processed_case(processed, "P002_01", shape=(20, 24, 30))
+    files = []
+    for directory in processed.iterdir():
+        if directory.name == "P005_01":
+            continue
+        (directory / "meta.json").write_text("{}")
+        files.extend({"study_id": directory.name, "file": p.name} for p in directory.iterdir())
+    receipt = {"fold": 2, "study_count": 4, "file_count": 20, "files": files,
+               "dataset_revision": "synthetic", "cache_bytes": 123}
+    (processed / "hf_cache_fold_manifest.json").write_text(json.dumps(receipt))
+    (tmp_path / "configs").mkdir()
+    for name in ("petct", "petonly"):
+        path = Path(__file__).parents[1] / "configs" / f"baseline_{name}.yaml"
+        config = yaml.safe_load(path.read_text(encoding="utf-8"))
+        config["training"]["patch_size"] = [16] * 3
+        (tmp_path / "configs" / path.name).write_text(yaml.safe_dump(config))
+
+    check_fold(tmp_path, 2, full=False)
+    assert "petonly" not in capsys.readouterr().out
+    check_fold(tmp_path, 2, full=True)
+    output = capsys.readouterr().out
+    for name in ("petct", "petonly"):
+        assert f"{name} train: 2 batches, 3 studies, 6 samples" in output
+        assert f"{name} val: 1 batches, 1 studies, 1 samples" in output
+
+    _write_nifti(processed / "P004_01" / "mask.nii.gz", np.full((32,) * 3, 2, np.uint8))
+    with pytest.raises(ValueError, match="binary"):
+        check_fold(tmp_path, 2, full=True)
+    split["test"].append("P004")
+    _write_splits(splits, split)
+    with pytest.raises(ValueError, match="overlap"):
+        check_fold(tmp_path, 2, full=True)
+    split["test"].remove("P004")
+    _write_splits(splits, split)
+    files.pop()
+    (processed / "hf_cache_fold_manifest.json").write_text(json.dumps(receipt))
+    with pytest.raises(ValueError, match="receipt"):
+        check_fold(tmp_path, 2, full=False)
+
+
 def test_build_dataloader_supports_pet_only_and_80_cubic_patches(tmp_path: Path):
     manifest_path, splits_path, processed_dir = _sample_fixture(tmp_path)
     manifest = load_manifest(manifest_path)

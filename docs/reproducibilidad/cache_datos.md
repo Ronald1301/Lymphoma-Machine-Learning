@@ -10,24 +10,29 @@ Para regenerar o completar la copia remota, ejecuta en Kaggle `notebooks/t14_cac
 
 ## Preparar un fold en Kaggle o Colab
 
-El script de consumo compara los hashes locales del manifiesto y del YAML de preprocesado con la procedencia de la caché, descarga el inventario remoto y selecciona exclusivamente los pacientes de train y validation del fold. Comprueba tamaño y SHA-256 de cada archivo, escribe un recibo en `data/processed/hf_cache_fold_manifest.json` y se niega a materializar los volúmenes en una laptop. Solo necesita un token de lectura en la variable `HF_TOKEN`; nunca usa `HF_TOKEN_W`.
+El script de consumo compara los hashes locales del manifiesto y del YAML de preprocesado con la procedencia de la caché, descarga el inventario remoto y selecciona exclusivamente los pacientes de train y validation del fold. Comprueba tamaño y SHA-256 de cada archivo, escribe un recibo en `data/processed/hf_cache_fold_manifest.json` y se niega a materializar los volúmenes en una laptop. Por defecto la CLI requiere `HF_TOKEN` de lectura. Para acceso público añade `--anonymous` a ambos comandos; en ese modo se ignoran las credenciales y pueden aplicarse límites de descarga.
 
 ```bash
 python scripts/fetch_hf_cache_fold.py --fold 0 --dry-run
 python scripts/fetch_hf_cache_fold.py --fold 0
 ```
 
-`--dry-run` lee únicamente el inventario y la procedencia pequeños; informa cuántos pacientes, estudios, archivos y bytes se seleccionarían, sin bajar NIfTI. El segundo comando se ejecuta desde Kaggle o Colab con Internet habilitado y `HF_TOKEN` configurado como secreto. El destino predeterminado es `data/processed/` dentro del repositorio que esté bajo `/kaggle/working/` o `/content/`.
+`--dry-run` lee únicamente el inventario y la procedencia pequeños; informa cuántos pacientes, estudios, archivos y bytes se seleccionarían, sin bajar NIfTI. El segundo comando se ejecuta desde Kaggle o Colab con Internet habilitado. El destino predeterminado es `data/processed/` dentro del repositorio que esté bajo `/kaggle/working/` o `/content/`.
 
 El selector usa `data/splits/splits.json` y valida que train, validation y test no se solapen. Los pacientes de test no se descargan. Los 36 controles negativos que no forman parte de los folds tampoco se descargan porque el DataLoader T15 no los selecciona con este split. Con el manifiesto y el split actuales, se preparan 122 estudios incluidos de los 180; el tamaño exacto se calcula desde el inventario remoto en cada ejecución. El contenido completo continúa en Hugging Face.
 
 El fetcher usa `huggingface_hub==2.7.0` en el Python del notebook. `notebooks/t14_cloud_cache_smoke.ipynb` instala esa versión y `uv` antes de ejecutarlo.
 
-En Kaggle, agrega el secreto `HF_TOKEN` en **Add-ons > Secrets** y habilítalo para el notebook. En Colab, carga el token desde **Secrets** o una variable de entorno; nunca lo escribas en el notebook ni en la salida de una celda.
+El notebook usa `ANONYMOUS = True` por defecto. Para autenticarte, cambia a `False` y habilita `HF_TOKEN` en **Add-ons > Secrets** de Kaggle o **Secrets** de Colab. Nunca escribas el token en una celda.
 
 ## Smoke test del DataLoader
 
-Después de preparar la caché, ejecuta `notebooks/t14_cloud_cache_smoke.ipynb`. El notebook pide un batch de train a `build_dataloaders_from_config` usando la misma configuración y rutas que T15; no inicia un entrenamiento largo. Cambia `FOLD` para preparar otro fold si hace falta. La prueba registra el fold, la cantidad de estudios preparada, la revisión remota y las formas del batch. Registra la salida en el issue #27; T14 queda abierta hasta que esta ejecución confirme que los archivos pasan el hash y el DataLoader los consume correctamente.
+En `notebooks/t14_cloud_cache_smoke.ipynb`, elige `FOLD` y ejecuta las celdas en orden. Ambos modos preparan el mismo fold y comprueban los SHA-256 durante la descarga. La última celda de código permite repetir la prueba sin descargar otra vez:
+
+- `FULL_CHECK = False`: comprueba un lote de entrenamiento PET+CT.
+- `FULL_CHECK = True`: lee los JSON y volúmenes de cada estudio, comprueba geometría, valores finitos y máscaras binarias, y recorre todos los lotes de entrenamiento y validación de PET+CT y PET solo. Contrasta pacientes, estudios y muestras con el split y las configuraciones, incluido el último lote parcial.
+
+Con el fold ya preparado, la prueba completa también se ejecuta con `uv run --frozen python -m lymphoma.data.check_fold --fold 0 --full`. No entrena el modelo. Registra en el issue #27 el modo, fold, revisión remota, estudios, archivos, bytes y resumen de lotes. Si falla una comprobación, la celda se detiene.
 
 ## Control visual
 
