@@ -11,7 +11,7 @@ No hay roles fijos. El trabajo se agrupa por **componente** (lo que estamos cons
 
 1. **Todos en todas las fases.** Cada fase tiene tareas obligatorias de Ronald, Agustin, Dylan y Abel.
 2. **Todos en todos los componentes.** Cada persona escribe una parte de los datos, del modelo, de las métricas y del despliegue.
-3. **Todos entrenan.** Ronald el baseline PET+CT, Abel el PET-only, Agustin la variante con desalineación y Dylan una repeticion del baseline con semilla 13; Ronald y Dylan escriben juntos la loss y el bucle (T18). Además todos corren el smoke test en su cuenta (T24). El prior anatómico (T34-T35) es opcional.
+3. **Todos entrenan.** Ronald coordina PET+CT (T25), Abel coordina PET-only (T26) y los cuatro ejecutan ambas modalidades según el [reparto por fold](#reparto-de-corridas-por-fold-t25-y-t26). Agustín lleva la variante con desalineación y Dylan la repetición con semilla 13. Ronald y Dylan trabajan en la loss y el bucle (T18); todos corren el smoke test en su cuenta (T24). El prior anatómico (T34-T35) es opcional.
 4. **Revisión en anillo.** Cada PR lo revisa el siguiente en la lista Ronald→Agustin→Dylan→Abel→Ronald. Así todos conocen el código de todos.
 5. **Coordinación rotativa.** Cada semana coordina una persona: mantiene el tablero, convoca el daily de 10 min, desbloquea issues sin avance en 48 h y hace merge de PRs aprobados. Rota Ronald→Agustin→Dylan→Abel.
 6. **Tareas de todos** (marcadas con `*` en las tablas): decisiones y trabajos que hacemos todos (cuentas, partición, smoke test, tests, verificación cruzada, entrega).
@@ -511,9 +511,9 @@ Comprobar que el pipeline aprende y que funciona igual en las cuatro cuentas ant
 **Etiquetas:** `fase-3` `entrenamiento` `Ronald`  
 **Depende de:** T24
 
-Modelo de referencia del proyecto.
+Modelo de referencia del proyecto. Ronald coordina T25; los responsables de ejecutar y revisar cada fold están en el [reparto de corridas](#reparto-de-corridas-por-fold-t25-y-t26).
 
-- [ ] configs/baseline_petct.yaml versionado
+- [x] `configs/baseline_petct.yaml` versionado
 - [ ] 150-250 épocas máximas con early stopping, semilla 13
 - [ ] Logs y mejor checkpoint guardados (fuera de git, con enlace en results/)
 
@@ -523,10 +523,24 @@ Modelo de referencia del proyecto.
 **Etiquetas:** `fase-3` `entrenamiento` `Abel`  
 **Depende de:** T24
 
-Ablación que mide el valor de la CT, lanzada desde otra cuenta para repartir cuota de GPU.
+Ablación que mide el valor de la CT. Abel coordina T26; cada integrante ejecuta PET-only y PET+CT en su fold. Las dos modalidades se siguen en issues separados.
 
 - [ ] Mismo presupuesto de épocas, parche y semilla que el baseline PET+CT
 - [ ] configs/baseline_petonly.yaml y logs guardados
+
+#### Reparto de corridas por fold (T25 y T26)
+
+| Fold | PET+CT (T25) | PET-only (T26) | Ejecuta | Revisa los resultados |
+|---|---|---|---|---|
+| 0 | [#96](https://github.com/Ronald1301/Lymphoma-Machine-Learning/issues/96) | [#101](https://github.com/Ronald1301/Lymphoma-Machine-Learning/issues/101) | Ronald | Agustín |
+| 1 | [#97](https://github.com/Ronald1301/Lymphoma-Machine-Learning/issues/97) | [#102](https://github.com/Ronald1301/Lymphoma-Machine-Learning/issues/102) | Agustín | Dylan |
+| 2 | [#98](https://github.com/Ronald1301/Lymphoma-Machine-Learning/issues/98) | [#103](https://github.com/Ronald1301/Lymphoma-Machine-Learning/issues/103) | Dylan | Abel |
+| 3 | [#99](https://github.com/Ronald1301/Lymphoma-Machine-Learning/issues/99) | [#104](https://github.com/Ronald1301/Lymphoma-Machine-Learning/issues/104) | Abel | Ronald |
+| 4 | [#100](https://github.com/Ronald1301/Lymphoma-Machine-Learning/issues/100) | [#105](https://github.com/Ronald1301/Lymphoma-Machine-Learning/issues/105) | Pendiente según cuota | Siguiente en el anillo tras la asignación |
+
+Después de T24, las corridas pueden ejecutarse en paralelo. Cada corrida parte de su propia inicialización (semilla 13) y solo se reanuda desde su propio `last.pt`. Para comparar modalidades se conserva el mismo split congelado, commit, parche, presupuesto y criterio de selección. Guardar por modalidad y fold el YAML efectivo, `train_log.csv`, `train_summary.json` y las rutas persistentes a `last.pt` y `best.pt`. La caché de T14 se prepara con train y validación; el test se reserva para T36.
+
+Los issues generales [#31](https://github.com/Ronald1301/Lymphoma-Machine-Learning/issues/31) y [#32](https://github.com/Ronald1301/Lymphoma-Machine-Learning/issues/32) se cerraron como reemplazados. Que se hayan cerrado no significa que las corridas estén hechas: las tareas que dependen de T25 o T26 usan los resultados de los tickets de la modalidad correspondiente.
 
 ### T27 · Análisis inicial en validación: vóxel y lesión
 

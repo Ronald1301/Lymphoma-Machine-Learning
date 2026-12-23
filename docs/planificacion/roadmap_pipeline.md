@@ -45,7 +45,7 @@ El equipo son cuatro personas: **Ronald** (jefe del equipo), **Agustin**, **Dyla
 Reglas del reparto:
 
 1. Cada fase tiene tareas obligatorias de los cuatro; el script lo valida y se niega a correr si alguien queda fuera de una fase o componente.
-2. Todos entrenan: Ronald el baseline PET+CT, Abel el PET-only, Agustin la variante con desalineación y Dylan una repeticion del baseline con semilla 13; Ronald y Dylan escriben juntos la loss y el bucle (T18); además los cuatro corren el smoke test (T24).
+2. Todos entrenan: Ronald coordina PET+CT, Abel coordina PET-only y los cuatro ejecutan ambas modalidades según el [reparto por fold](issues_tareas.md#reparto-de-corridas-por-fold-t25-y-t26). Agustín lleva la variante con desalineación y Dylan la repetición con semilla 13. Ronald y Dylan trabajan en la loss y el bucle (T18); los cuatro corren el smoke test (T24).
 3. Cada PR lo revisa el siguiente en el anillo Ronald→Agustin→Dylan→Abel→Ronald, para que todos conozcan todo el código.
 4. **Coordinación rotativa semanal** (tablero, daily, desbloquear issues sin avance en 48 h, merges). Orden: Ronald, Agustin, Dylan, Abel, y se repite. Ronald, como jefe, tiene la decisión final y el contacto con el profesor.
 5. Las tareas se dividen en **logísticas** (repo, entorno, contratos, profesor, descarga, caché, documentación; repartidas parejo) y **técnicas** (el resto), cada una marcada con su tipo.
@@ -445,7 +445,7 @@ Comprobar que el pipeline aprende y que funciona igual en las cuatro cuentas ant
 
 **Componente:** Entrenamiento · **Responsable:** Ronald · **Revisor:** Agustin · **Esfuerzo:** L · **Depende de:** T24
 
-Modelo de referencia del proyecto.
+Modelo de referencia del proyecto. Consultar el [reparto por fold y los issues de cada corrida](issues_tareas.md#reparto-de-corridas-por-fold-t25-y-t26). Las corridas pueden avanzar en paralelo después de T24 y guardan resultados y checkpoints separados por modalidad y fold.
 
 - [ ] configs/baseline_petct.yaml versionado
 - [ ] 150-250 épocas máximas con early stopping, semilla 13
@@ -455,7 +455,7 @@ Modelo de referencia del proyecto.
 
 **Componente:** Entrenamiento · **Responsable:** Abel · **Revisor:** Ronald · **Esfuerzo:** L · **Depende de:** T24
 
-Ablación que mide el valor de la CT, lanzada desde otra cuenta para repartir cuota de GPU.
+Ablación que mide el valor de la CT. Los responsables y revisores son los mismos para ambas modalidades de cada fold; cada modalidad tiene su propio issue.
 
 - [ ] Mismo presupuesto de épocas, parche y semilla que el baseline PET+CT
 - [ ] configs/baseline_petonly.yaml y logs guardados
