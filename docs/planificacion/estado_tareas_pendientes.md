@@ -1,6 +1,8 @@
 # Estado de tareas pendientes y acuerdos por fase
 
 **Corte del estado de GitHub:** 1 de diciembre de 2026
+
+**Actualización de caché, CI y corridas de baseline:** 22 de diciembre de 2026
 **Fuente de reparto y dependencias:** [`issues_tareas.md`](issues_tareas.md)
 **Diseño técnico:** [`plan_experimental.md`](../metodologia/plan_experimental.md) y [`contratos.md`](../contratos.md)
 
@@ -18,7 +20,7 @@ Los issues abiertos no se consideran completos por inferencia. Antes de cerrarlo
 | Acuerdo | Quién participa | Qué debe quedar escrito | Desbloquea |
 |---|---|---|---|
 | Cohorte final: muestra del proyecto (48 pacientes de linfoma) o catálogo filtrado (144 pacientes) | Los cuatro; coordina Ronald | Fuente y lista de IDs que efectivamente se procesará; conteo distinto de pacientes/estudios; criterio basal y exclusiones | T10 y luego T11; también dimensiona T24 y los entrenamientos |
-| Esquema de partición | Los cuatro, después del acuerdo de cohorte | **Superado por T10:** 5-fold CV + hold-out de test del 15 % (ver [`decisiones.md`](../decisiones.md#t10--esquema-de-partición)). Sigue por confirmar el reparto de folds y la reducción de épocas. ~~Con menos de 120 pacientes: 5-fold CV; con 120 o más: 70/15/15~~ | T10 y T11 |
+| Esquema de partición | Los cuatro, después del acuerdo de cohorte | 5-fold CV + hold-out de test del 15 % (ver [`decisiones.md`](../decisiones.md#t10--esquema-de-partición)). [El reparto de corridas](issues_tareas.md#reparto-de-corridas-por-fold-t25-y-t26) está definido para los folds 0–3; el fold 4 queda pendiente de cuota. | T10 y T11 |
 | Metadatos con fecha ausente o basalidad dudosa | Dylan (T07) + Abel (T08), revisión de Ronald | Si se excluye, se conserva como no determinable o se resuelve manualmente; razón trazable por estudio | Cierre fiable de T08/T09 y manifiesto final |
 | Rejilla de cálculo de métricas | Productores de datos y métricas: Agustín, Ronald, Dylan y Abel | Métricas en la rejilla procesada de 3 mm o predicción vuelta a la rejilla original; mantener `suv.nii.gz` original para TMTV | T20–T22 y contrato de resultados |
 | Criterio de mejor checkpoint | Ronald y Dylan (T18), acuerdo antes de entrenar | Fórmula Dice con penalización FPV/FNV, frecuencia de validación, paciencia y métrica que se maximiza | T18, T24 y T25/T26 |
@@ -52,7 +54,7 @@ El sample disponible contiene 60 pacientes: 48 con diagnóstico de linfoma y 12 
 | T11 (#22) split por paciente | Abierto; responsable Agustín; depende de T09 y T10 | Implementar con semilla 13, comprobar disyunción de pacientes entre conjuntos, añadir test y versionar el archivo acordado. No cambiarlo una vez congelado. |
 | T12 (#23) PET/SUV | PR #65 integrado; issue abierto | Verificar criterios: SUV correcto o conversión con metadatos, conservar SUV original, `log1p` y escalado robusto; revisar pruebas y cohortes de entrada antes de cerrar. |
 | T13 (#24) CT/geometría | Implementación integrada en los cambios de preprocesado; issue abierto | Verificar HU, resample isotrópico, recorte y alineación contra la cohorte elegida; completar evidencia/test y cierre del issue. |
-| T14 (#27) caché y revisión visual | Caché completa pública en Hugging Face: 180 estudios, 11,259,435,956 bytes; inventario/procedencia y revisión visual disponibles | Falta ejecutar en Kaggle/Colab el fetcher del fold y el smoke test del DataLoader T15; debe comprobar SHA-256 de cada archivo y dejar revisión, fold y tamaño en #27. No se requiere copia persistente local ni dataset privado adicional. Checkpoints pertenecen a T18 (#18). |
+| T14 (#27) caché y revisión visual | Caché completa pública en Hugging Face: 180 estudios. El fold 0 pasó la comprobación completa en Kaggle con el PR #95: 122 estudios, 610 archivos verificados y 148 lotes de train/validación entre las dos modalidades. | Integrar el PR #95. La evidencia queda en #27; la discrepancia de `qc_07` ya estaba en los datos fuente y no se modificaron la máscara, la caché ni el split. |
 
 ### Fase 2 — Código base
 
@@ -61,12 +63,12 @@ El sample disponible contiene 60 pacientes: 48 con diagnóstico de linfoma y 12 
 | T15 (#8) Dataset/DataLoader MONAI | Abierto; responsable Dylan | Entregar interfaz para volúmenes/caché, split por paciente y parches; probar con 3–5 casos. Desbloquea T16, T17 y el pipeline de entrenamiento. |
 | T16 (#12) aumentaciones conjuntas | PR #63 abierto con `CHANGES_REQUESTED` | Abel debe mover parámetros a configuración, añadir TorchIO vía `uv`/`pyproject.toml`/`uv.lock` y reforzar pruebas de alineación PET/CT/máscara. |
 | T17 (#13) SegResNet | PR #71 abierto; pruebas específicas: 3 pasaron | Agustín debe revisar. La integración completa del modelo se confirma contra la salida real de T15 y el criterio de capacidad equivalente PET+CT/PET-only. |
-| T18 (#18) loss y entrenamiento reanudable | PR #73 contiene aporte parcial de Ronald; issue compartido sigue abierto | Loss Dice+BCE probada; Ronald y Dylan deben acordar e integrar loop, validación, métrica de selección, logging, checkpoint periódico y reanudación. Definir selección antes de entrenar. |
+| T18 (#18) loss y entrenamiento reanudable | PR #73 integrado; issue cerrado | Acordar el criterio de selección antes de lanzar los baselines y comprobar la reanudación en GPU durante T24. |
 | T19 (#19) sliding-window | Abierto; responsable Dylan; depende de T17 | Entregar predicción probabilística/binaria, overlap 0,5 y geometría NIfTI compatible con la máscara. |
 | T20 (#9) métricas voxelarias | Abierto; responsable Agustín | Dice, FPV/FNV en mL, negativos separados y pruebas con casos manuales; fijar contrato CSV. |
 | T21 (#14) métricas de lesión | Abierto; responsable Agustín; depende de T20 | Matching 26-conectado, IoU >0,10, sensibilidad, FP/paciente y tamaños; documentar reglas para componentes fusionados/fragmentados. |
 | T22 (#15) TMTV | PR #72 abierto; pruebas específicas: 4 pasaron | Agustín debe revisar; integrar las filas/columnas con contrato final de T20. Incluye error, Bland–Altman e ICC(A,1) con IC95%. |
-| T23 (#25) pruebas/CI | Issue compartido abierto | Cada quien añade/ajusta tests de su módulo y deja CI ejecutando pytest antes de los PRs. El run completo local tuvo errores de acceso a temporales de Windows; debe repetirse en entorno compatible/CI y corregirse o documentarse. |
+| T23 (#25) pruebas/CI | Issue compartido abierto; GitHub Actions ejecuta `pytest` en los PR. El PR #91 se cerró sin fusionar. | Integrar y verificar las pruebas de TMTV del PR #72; el ejemplo de checkpoints del PR #91 no se usa en T18. |
 
 ### Fase 3 — Baselines
 
@@ -75,7 +77,7 @@ No se puede cerrar hasta que T14 y T18 estén listos y pase T24.
 | Tarea | Estado/puerta | Para terminar |
 |---|---|---|
 | T24 (#28) smoke test de todos | Abierto; depende de T14 y T18 | Cada integrante prueba 2–4 casos/10–20 épocas en su cuenta GPU; registra loss, tiempo/época y VRAM. No lanzar entrenamientos largos antes de ver que aprende y reanuda. |
-| T25 (#31) PET+CT; T26 (#32) PET-only | Abiertos; dependen de T24 | Entrenar con mismo presupuesto/configuración, semilla 13 y checkpoints/logs; PET-only como ablación comparable. |
+| T25 PET+CT; T26 PET-only | Diez corridas planificadas; dependen de T24. Los issues generales #31 y #32 fueron reemplazados. | Usar los [tickets de modalidad y fold](issues_tareas.md#reparto-de-corridas-por-fold-t25-y-t26); mantener configuración comparable, semilla 13 y rutas de checkpoints y resultados separadas. |
 | T27 (#34), T28 (#35) validación y congelación | Abiertos; dependen de T25 y T26 | Comparar en validación, revisar FP fisiológicos y congelar umbral/postprocesado de forma auditable. No usar test para seleccionar. |
 
 ### Fase 4 — Mejoras
