@@ -115,7 +115,7 @@ def _fold_studies(
 
 
 def _read_remote_json(
-    filename: str, *, revision: str, token: str, local_dir: Path
+    filename: str, *, revision: str, token: str | bool, local_dir: Path
 ) -> dict[str, Any]:
     downloaded = hf_hub_download(
         repo_id=REPO_ID,
@@ -133,7 +133,7 @@ def _read_remote_json(
 
 def _validate_remote_state(
     api: HfApi,
-    token: str,
+    token: str | bool,
     manifest_path: Path,
     config_path: Path,
     selected: list[dict[str, str]],
@@ -229,7 +229,7 @@ def _stage_marker(revision: str, fold: int, ids: set[str]) -> dict[str, Any]:
 
 def _download_selected(
     *,
-    token: str,
+    token: str | bool,
     revision: str,
     source_revision: str,
     fold: int,
@@ -337,10 +337,11 @@ def main() -> int:
     parser.add_argument("--splits", type=Path, default=SPLITS_PATH)
     parser.add_argument("--config", type=Path, default=CONFIG_PATH)
     parser.add_argument("--dry-run", action="store_true", help="Check remote metadata and report the selected bytes only.")
+    parser.add_argument("--anonymous", action="store_true", help="Read the public cache without credentials.")
     args = parser.parse_args()
 
-    token = os.environ.get("HF_TOKEN", "").strip()
-    if not token:
+    token = False if args.anonymous else os.environ.get("HF_TOKEN", "").strip()
+    if token == "":
         raise RuntimeError("Set the Hugging Face read token in the HF_TOKEN environment variable / Kaggle Secret.")
     for path in (args.manifest, args.splits, args.config):
         if not path.is_file():
