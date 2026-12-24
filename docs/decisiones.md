@@ -87,16 +87,24 @@ Cambiar estos dos puntos no afecta a `splits.json`.
 
 Si el control de calidad descarta un estudio, se marca con `include = false` en el manifiesto y `splits.json` no se toca.
 
-## T22 — Rejilla para las métricas de TMTV
+## T14 — Ubicación y consumo de la caché
 
-**Estado:** Ronald selecciona la rejilla procesada de 3 mm para implementar T22. La confirmación del resto del equipo sigue pendiente antes de cerrar el punto abierto 2 de `docs/contratos.md`.
+**Estado:** decisión operativa de Ronald, 2026-12-17; falta validación del consumo con T15 en Kaggle o Colab.
 
-### Regla propuesta para T22
+1. La copia completa y compartida de los volúmenes procesados permanece en `cache/` del dataset público `lymphoma-ml-uh/fdg-pet-ct-lesions`. Esa copia contiene 180 estudios y ocupa 11,259,435,956 bytes según la verificación de Kaggle.
+2. No se mantiene una copia persistente de la caché en las laptops. Hugging Face es la fuente de referencia para el equipo.
+3. Cada sesión de Kaggle/Colab descarga a su espacio temporal únicamente los estudios train/validation del fold, verifica todos los archivos contra los SHA-256 del inventario y los deja en `data/processed/` para el DataLoader MONAI existente. El test y los pacientes fuera de los folds no se descargan.
+4. La caché derivada también es pública porque el dataset de Hugging Face es público. Tokens de lectura/escritura se guardan como secretos y no se versionan.
+5. La ejecución del fetcher y un batch real de T15 en la nube son evidencia pendiente antes de cerrar T14 (#27). Los checkpoints y resultados se guardan aparte y corresponden a T18.
+
+
+## T22 ? Rejilla para las métricas de TMTV
+
+**Estado:** acuerdo del equipo, 2026-12-24: calcular las métricas de TMTV en la rejilla procesada isotópica de 3 mm.
 
 - Usar `data/processed/<study_id>/mask.nii.gz` como referencia y la predicción binaria en exactamente la misma forma y afín.
-- Calcular `tmtv_ref_ml` y `tmtv_pred_ml` en esa rejilla, con el volumen derivado de la afín (0,027 mL esperado). No mezclar el `tmtv_ml` nativo del manifiesto con una predicción de 3 mm.
-- Usar el estudio basal único por paciente fijado por T10. Los controles negativos se reportan aparte, siguiendo T20; su error relativo no está definido.
-- Para pacientes positivos, definir diferencia como predicción menos referencia, error absoluto como su magnitud y error relativo firmado como `(pred - ref) / ref`.
-- Reportar Bland–Altman como sesgo medio y límites `media ± 1,96 × SD`; ICC(A,1) como acuerdo absoluto de una medición; Spearman solo como complemento.
-- Calcular IC95% del ICC mediante bootstrap por paciente, semilla 13 y 2.000 réplicas. La semilla global del entrenamiento y la semilla del bootstrap T22 son 13; ambas opciones se fijan en `evaluation` de cada config.
-- Guardar métricas por estudio en `metrics_per_patient.csv` (`patient_id`, `study_id`, `tmtv_ref_ml`, `tmtv_pred_ml`, errores absoluto y relativo); generar el resumen de acuerdo desde esos datos. Reservar el test para T36 y no elegir umbrales con él.
+- Calcular TMTV de referencia y predicho con el volumen físico derivado de la afín (0,027 mL esperado por vóxel). No mezclar el `tmtv_ml` original del manifiesto con una predicción de 3 mm.
+- Usar el único estudio basal por paciente fijado en T10. Los controles negativos se conservan y se informan aparte; su error relativo no está definido.
+- Integrar las métricas de TMTV en la tabla por paciente de T20 mediante `patient_id`, preservando `study_id` desde la fila TMTV.
+- Reportar Bland–Altman, ICC(A,1) con IC95% por bootstrap y Spearman como complemento. Usar semilla 13 y 2.000 réplicas.
+- Reservar el test para T36; no elegir umbrales ni reglas con esos datos.

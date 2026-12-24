@@ -10,7 +10,7 @@ Tarea: T03 (#5). Parte del borrador de `docs/planificacion/roadmap_pipeline.md` 
 |---|---|---|---|
 | [Manifiesto](#1-manifestcsv) | `data/manifest.csv` | T07 (Dylan), T08–T09 (Abel) | T11, T12–T14, T15 |
 | [Split](#2-splitsjson) | `data/splits/splits.json` | T11 (Agustin) | T15, T18, T19, T36 |
-| [Volúmenes procesados](#3-volúmenes-procesados) | `data/processed/<study_id>/` | T12 (Abel), T13 (Dylan), T14 (Abel) | T15, T19, T20–T22 |
+| [Volúmenes procesados](#3-volúmenes-procesados) | `data/processed/<study_id>/` | T12 (Abel), T13 (Dylan), T14 (Ronald) | T15, T19, T20–T22 |
 | [Predicciones](#4-predicciones) | `results/<exp>/pred/<study_id>.nii.gz` | T19 (Dylan) | T20–T22, T37–T41 |
 | [Métricas por paciente](#5-métricas-por-paciente) | `results/<exp>/metrics_per_patient.csv` | T20–T21 (Agustin), T22 (Ronald) | T33, T40 (Abel), T51 |
 | [Configuración](#6-configuración-por-experimento) | `configs/<exp>.yaml` | Quien lance el experimento | T15, T17–T19 |
@@ -92,7 +92,7 @@ data/processed/<study_id>/
 ├── ct.nii.gz     # entrada del modelo
 ├── mask.nii.gz   # referencia
 ├── suv.nii.gz    # SUV sin normalizar, para métricas
-└── meta.json     # (propuesta) trazabilidad del preprocesado
+└── meta.json     # trazabilidad/hash de configuracion y geometria
 ```
 
 | Archivo | Tipo | Contenido |
@@ -104,10 +104,12 @@ data/processed/<study_id>/
 
 Los cuatro volúmenes de un estudio comparten **la misma rejilla**: misma forma, misma matriz afín, espaciado de 3 mm isotrópico y el mismo recorte del cuerpo.
 
+En Kaggle y Colab, `data/processed/<study_id>/` es almacenamiento temporal de la sesión, poblado desde la caché compartida en Hugging Face para los pacientes train/validation del fold activo. Hugging Face conserva la copia completa; no se mantiene ni se exige una copia completa en las laptops. El test no se descarga para entrenamiento/validación.
+
 - **Orientación:** **(propuesta)** RAS canónica (`nibabel.as_closest_canonical`).
 - **Interpolación:** lineal para PET, CT y SUV; vecino más cercano para la máscara.
 - **Parámetros (T13):** `target_spacing_mm`, `body_threshold_hu`, `margin_voxels` y los percentiles PET se leen de `configs/preprocess.yaml` (CLI `scripts/preprocess_study.py`). Los valores por defecto del módulo coinciden con ese archivo.
-- **`meta.json` (propuesta):** forma y afín originales, caja del recorte del cuerpo en la rejilla de 3 mm, percentiles usados en el escalado del PET y versión del código. Permite auditar el preprocesado y llevar una predicción de vuelta a la geometría original si hiciera falta.
+`meta.json` registra los IDs, parametros y hash del YAML de preprocesado, forma, espaciado de salida y nombres de los archivos fuente. Los cuatro NIfTI quedan en la rejilla procesada de 3 mm y son consumibles por T15.
 
 ## 4. Predicciones
 
@@ -168,17 +170,22 @@ model:
 training:
   patch_size: [96, 96, 96]
   positive_ratio: 0.6
-  batch_size: 2                 # provisional; se fija en T18
+  batch_size: 2
   max_epochs: 250
   val_every: 5
   early_stopping_patience: 25   # en validaciones
   optimizer: adamw
   lr: 1.0e-4
   weight_decay: 1.0e-5
-  loss: {dice: 0.5, bce: 0.5}
+  loss: {dice: 0.5, bce: 0.5, smooth: 1.0, batch_dice: false}
   amp: true
   checkpoint_dir: checkpoints/baseline_petct
   resume: true
+  selection:                    # criterio del mejor checkpoint (antes de entrenar)
+    metric: dice_minus_volume_penalty
+    fpv_penalty_per_ml: 0.001
+    fnv_penalty_per_ml: 0.001
+  sw_batch_size: 4
 
 augmentation:
   misalign:
@@ -190,6 +197,7 @@ augmentation:
 inference:
   overlap: 0.5
   threshold: 0.5                # provisional; se congela en T28
+  sw_batch_size: 4              # ventanas por lote en sliding-window
 
 output:
   results_dir: results/baseline_petct
@@ -197,16 +205,19 @@ output:
 
 Los cuatro YAML comparten estas claves. Una clave nueva se añade en todos, con su valor por defecto.
 
+## Decisión cerrada
+
+- **Rejilla de evaluación (acuerdo del equipo, 2026-12-24):** T20–T22 calculan sus métricas en la rejilla procesada isotópica de 3 mm. La predicción y la máscara procesada deben compartir forma y afín. El `tmtv_ml` original del manifiesto no se compara directamente con una predicción en 3 mm.
+
 ## Puntos abiertos
 
-Decisiones que el borrador del roadmap no fija y que hay que cerrar en la revisión de este PR:
+Decisiones que el borrador del roadmap aún no fija:
 
 1. **`splits.json` y `.gitignore`.** T11 pide que `data/splits/splits.json` esté versionado en git, pero `.gitignore` excluye toda la carpeta `/data/`. Hace falta una excepción (`!/data/splits/`) o mover el archivo fuera de `data/`.
-2. **Rejilla de evaluación.** Este documento propone calcular las métricas en la rejilla de 3 mm (predicción frente a `mask.nii.gz` procesada). La alternativa es llevar la predicción a la resolución original y comparar con `SEG.nii.gz`. La primera es más simple; la segunda evita que el remuestreo altere la referencia, sobre todo en lesiones pequeñas. `tmtv_ml` del manifiesto (resolución original) permite medir esa diferencia.
-3. **`pet_path` y `ct_path`.** Confirmar que apuntan a `SUV.nii.gz` y `CTres.nii.gz`, y no a `PET.nii.gz` y `CT.nii.gz`.
-4. **Formato de `study_id`.** Se confirma en T07, al ver los nombres reales de las carpetas.
-5. **Evaluaciones con desplazamiento sintético (T32, T38).** Falta decidir dónde se guardan sus predicciones y métricas. Opción: un experimento por condición (`<exp>__shift_mild`, `<exp>__shift_moderate`).
-6. **Valores provisionales del YAML:** `batch_size`, `max_epochs` y `threshold`.
+2. **`pet_path` y `ct_path`.** Confirmar que apuntan a `SUV.nii.gz` y `CTres.nii.gz`, y no a `PET.nii.gz` y `CT.nii.gz`.
+3. **Formato de `study_id`.** Se confirma en T07, al ver los nombres reales de las carpetas.
+4. **Evaluaciones con desplazamiento sintético (T32, T38).** Falta decidir dónde se guardan sus predicciones y métricas. Opción: un experimento por condición (`<exp>__shift_mild`, `<exp>__shift_moderate`).
+5. **Valores provisionales del YAML:** `batch_size`, `max_epochs` y `threshold`.
 
 ## Cómo cambiar un contrato
 

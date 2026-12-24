@@ -17,6 +17,7 @@ from monai.data import CacheDataset, DataLoader, Dataset
 from monai.transforms import (
     Compose,
     ConcatItemsd,
+    DeleteItemsd,
     EnsureChannelFirstd,
     EnsureTyped,
     LoadImaged,
@@ -237,6 +238,8 @@ def build_transforms(
     transforms.append(ConcatItemsd(keys=image_keys, name="image", dim=0))
 
     if train:
+        # Full volumes vary by study; only the concatenated image and mask are cropped.
+        transforms.append(DeleteItemsd(keys=image_keys))
         # Ensure volumes can yield fixed-size patches for batching.
         transforms.append(SpatialPadd(keys=["image", "mask"], spatial_size=patch_size))
         pos = float(positive_ratio)

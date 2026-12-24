@@ -94,13 +94,17 @@ def test_tmtv_metrics_from_nifti_masks_and_merge_into_patient_csv(
 
     voxel_metrics = pd.DataFrame(
         {
-            "study_id": ["S001", "S002", "S003"],
-            "dice": [0.5, 1.0, 0.2],
-            "tmtv_ref_ml": [-1.0, -1.0, -1.0],
+            "patient_id": ["P001", "P002", "P003"],
+            "has_lesions": [True, True, False],
+            "dice": [0.5, 1.0, float("nan")],
+            "fpv_ml": [0.0, 0.0, 0.027],
+            "fnv_ml": [0.027, 0.0, 0.0],
         }
     )
     merged = merge_tmtv_metrics(voxel_metrics, table)
-    assert merged["study_id"].tolist() == ["S001", "S002", "S003"]
+    assert merged["patient_id"].tolist() == ["P001", "P002", "P003"]
+    assert merged["study_id"].iloc[:2].tolist() == ["S001", "S002"]
+    assert pd.isna(merged["study_id"].iloc[2])
     assert merged["tmtv_ref_ml"].iloc[:2].tolist() == pytest.approx([0.054, 0.054])
     assert pd.isna(merged["tmtv_ref_ml"].iloc[2])
 

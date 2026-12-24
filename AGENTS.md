@@ -61,6 +61,7 @@ python scripts/create_issues.py --dry-run   # validar el reparto de tareas (no t
 6. Con menos de 20 pacientes en test, los resultados son **exploratorios** (estimaciones con IC, sin sobreinterpretar p).
 7. Semilla fija 13 (`set_seed()` compartida), por decision global de Ronald del 2026-12-14.
 8. La aumentación de desalineación se aplica **solo a la CT**, nunca a PET ni a la máscara.
+9. La caché T14 completa se conserva en Hugging Face. Se descarga a almacenamiento temporal de Kaggle/Colab solo el fold train/validation que se usará; no se guarda una copia persistente en las laptops ni se descargan pacientes de test para entrenar.
 
 ## Convenciones técnicas
 

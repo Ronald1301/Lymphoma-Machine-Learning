@@ -166,9 +166,10 @@ def tmtv_metrics_from_files(
 def merge_tmtv_metrics(
     metrics: pd.DataFrame, tmtv_metrics: pd.DataFrame
 ) -> pd.DataFrame:
-    """Add per-study TMTV values/errors to the metrics-per-patient table by study ID."""
-    required_metrics = {"study_id"}
+    """Add TMTV values to the one-row-per-patient metrics table."""
+    required_metrics = {"patient_id"}
     required_tmtv = {
+        "patient_id",
         "study_id",
         "tmtv_ref_ml",
         "tmtv_pred_ml",
@@ -180,21 +181,22 @@ def merge_tmtv_metrics(
     if missing_metrics or missing_tmtv:
         missing = sorted(missing_metrics | missing_tmtv)
         raise ValueError(f"Missing required columns: {', '.join(missing)}")
-    if metrics["study_id"].duplicated().any():
-        raise ValueError("metrics must contain one row per study_id.")
-    if tmtv_metrics["study_id"].duplicated().any():
-        raise ValueError("tmtv_metrics must contain one row per study_id.")
+    if metrics["patient_id"].duplicated().any():
+        raise ValueError("metrics must contain one row per patient_id.")
+    if tmtv_metrics["patient_id"].duplicated().any():
+        raise ValueError("tmtv_metrics must contain one row per patient_id.")
 
     tmtv_columns = [
+        "study_id",
         "tmtv_ref_ml",
         "tmtv_pred_ml",
         "tmtv_absolute_error_ml",
         "tmtv_relative_error",
     ]
-    base = metrics.drop(columns=tmtv_columns, errors="ignore")
+    base = metrics.drop(columns=["study_id", *tmtv_columns], errors="ignore")
     return base.merge(
-        tmtv_metrics[["study_id", *tmtv_columns]],
-        on="study_id",
+        tmtv_metrics[["patient_id", *tmtv_columns]],
+        on="patient_id",
         how="left",
         validate="one_to_one",
         sort=False,

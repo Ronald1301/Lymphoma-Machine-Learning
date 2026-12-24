@@ -1,9 +1,11 @@
-"""Preprocess QC-passing lymphoma studies into per-study compressed caches."""
+"""Create a local, contract-compatible cache from the project manifest."""
 
 from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
+import json
 import logging
 import os
 from dataclasses import dataclass
@@ -22,14 +24,15 @@ MODALITY_PATH_COLUMNS = {
     "mask_path": ("mask_path", "Mask Path", "SEG Path", "SEG_path"),
 }
 IDENTIFIER_COLUMNS = {
-    "subject_id": ("Subject ID", "patient_id", "Patient ID"),
-    "study_id": ("Study UID", "study_id", "Study ID"),
+    "patient_id": ("patient_id", "Subject ID", "Patient ID"),
+    "study_id": ("study_id", "Study UID", "Study ID"),
 }
+OUTPUT_FILES = ("pet.nii.gz", "ct.nii.gz", "mask.nii.gz", "suv.nii.gz", "meta.json")
 
 
 @dataclass(frozen=True)
 class CacheStudy:
-    """Image paths and identifiers for a manifest study."""
+    """Image paths and identifiers for one manifest study."""
 
     study_id: str
     patient_id: str
@@ -44,7 +47,6 @@ def repository_root() -> Path:
 
 
 def _column(row: dict[str, str], aliases: tuple[str, ...]) -> str:
-    """Get a non-empty CSV value, matching column names case-insensitively."""
     normalized = {key.strip().casefold(): value for key, value in row.items() if key}
     for alias in aliases:
         value = normalized.get(alias.casefold(), "")
@@ -74,295 +76,176 @@ def _parse_bool(value: str, field: str) -> bool:
     raise ValueError(f"Missing or invalid {field} value: {value!r}")
 
 
+def _is_expected_empty_negative_mask(
+    row: dict[str, str], reasons: list[str]
+) -> bool:
+    """Allow an empty lesion mask only for a labeled negative control."""
+    if reasons != ["Empty mask"]:
+        return False
+    diagnosis = _column(row, ("diagnosis",)).strip().casefold()
+    lesion_count = _column(row, ("n_lesions", "number_of_lesions"))
+    try:
+        no_lesions = float(lesion_count) == 0.0
+    except (TypeError, ValueError):
+        no_lesions = False
+    return diagnosis == "negative" and no_lesions
+
+
 def _safe_cache_name(identifier: str) -> str:
     safe = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", identifier.strip()).strip(" .")
     if not safe or safe in {".", ".."}:
-        raise ValueError(
-            f"Identifier cannot be used as a cache filename: {identifier!r}"
-        )
+        raise ValueError(f"Invalid cache identifier: {identifier!r}")
     return safe
 
 
-def _row_study(
-    row: dict[str, str], manifest_path: Path, row_number: int
-) -> tuple[CacheStudy, str]:
-    subject_id = _column(row, IDENTIFIER_COLUMNS["subject_id"])
-    study_id = _column(row, IDENTIFIER_COLUMNS["study_id"]) or subject_id
-    if not subject_id:
-        subject_id = study_id or f"study-{row_number}"
+def _row_study(row: dict[str, str], manifest_path: Path, row_number: int) -> tuple[CacheStudy, str]:
+    patient_id = _column(row, IDENTIFIER_COLUMNS["patient_id"])
+    study_id = _column(row, IDENTIFIER_COLUMNS["study_id"])
     if not study_id:
-        study_id = subject_id
-
-    pet_path = _resolve_path(
-        _column(row, MODALITY_PATH_COLUMNS["pet_path"]), manifest_path
-    )
-    ct_path = _resolve_path(
-        _column(row, MODALITY_PATH_COLUMNS["ct_path"]), manifest_path
-    )
-    mask_path = _resolve_path(
-        _column(row, MODALITY_PATH_COLUMNS["mask_path"]), manifest_path
-    )
+        study_id = patient_id or f"study-{row_number}"
+    if not patient_id:
+        patient_id = study_id
     study = CacheStudy(
         study_id=study_id,
-        patient_id=subject_id,
-        pet_path=pet_path,
-        ct_path=ct_path,
-        mask_path=mask_path,
+        patient_id=patient_id,
+        pet_path=_resolve_path(_column(row, MODALITY_PATH_COLUMNS["pet_path"]), manifest_path),
+        ct_path=_resolve_path(_column(row, MODALITY_PATH_COLUMNS["ct_path"]), manifest_path),
+        mask_path=_resolve_path(_column(row, MODALITY_PATH_COLUMNS["mask_path"]), manifest_path),
     )
-    return study, _safe_cache_name(subject_id)
+    return study, _safe_cache_name(study_id)
 
 
-def _find_column(row: dict[str, str], *names: str) -> str:
-    return _column(row, names)
-
-
-def _ct_to_model_range(ct_data: np.ndarray) -> np.ndarray:
-    """Clip CT in HU and scale to the project's [-1, 1] input range."""
-    if ct_data.ndim != 3 or not np.all(np.isfinite(ct_data)):
-        raise ValueError("CT must be a finite 3D volume.")
-    clipped = np.clip(ct_data.astype(np.float32, copy=False), -1000, 1000)
-    return (clipped / 1000).astype(np.float32, copy=False)
-
-
-def _load_aligned_volumes(
-    study: CacheStudy,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Load CT and mask and ensure they occupy PET's exact voxel grid."""
-    assert study.pet_path is not None
-    assert study.ct_path is not None
-    assert study.mask_path is not None
-    pet_image = nib.load(str(study.pet_path))
-    ct_image = nib.load(str(study.ct_path))
-    mask_image = nib.load(str(study.mask_path))
-
-    images = (pet_image, ct_image, mask_image)
-    reference = pet_image
-    for name, image in zip(("PET", "CT", "mask"), images, strict=True):
-        if len(image.shape) != 3:
-            raise ValueError(f"{name} must be a 3D image; got shape {image.shape}.")
-        if image.shape != reference.shape or not np.allclose(
-            image.affine, reference.affine, rtol=1e-5, atol=1e-3
-        ):
-            raise ValueError(f"{name} geometry does not match the PET grid.")
-
-    ct_data = np.asanyarray(ct_image.dataobj)
-    mask_data = np.asanyarray(mask_image.dataobj)
-    if not np.all(np.isfinite(mask_data)):
-        raise ValueError("Mask contains non-finite values.")
-    if not np.any(mask_data > 0):
-        raise ValueError("Empty mask.")
-    return (
-        _ct_to_model_range(ct_data),
-        (mask_data > 0).astype(np.uint8),
-        reference.affine.astype(np.float64),
-        np.asarray(reference.header.get_zooms()[:3], dtype=np.float64),
-    )
-
-
-def _write_cache(
-    cache_path: Path,
-    pet_data: np.ndarray,
-    suv_data: np.ndarray,
-    ct_data: np.ndarray,
-    mask_data: np.ndarray,
-    affine: np.ndarray,
-    spacing: np.ndarray,
-    study: CacheStudy,
-) -> None:
-    """Write all study arrays to a temporary NPZ and atomically publish it."""
-    with tempfile.NamedTemporaryFile(
-        mode="wb",
-        suffix=".npz",
-        prefix=f".{cache_path.stem}.",
-        dir=cache_path.parent,
-        delete=False,
-    ) as temporary_file:
-        temporary_path = Path(temporary_file.name)
-    try:
-        np.savez_compressed(
-            temporary_path,
-            pet=np.asarray(pet_data, dtype=np.float32),
-            suv=np.asarray(suv_data, dtype=np.float32),
-            ct=np.asarray(ct_data, dtype=np.float32),
-            mask=np.asarray(mask_data, dtype=np.uint8),
-            affine=affine,
-            spacing=spacing,
-            patient_id=np.asarray(study.patient_id),
-            study_id=np.asarray(study.study_id),
-        )
-        os.replace(temporary_path, cache_path)
-    finally:
-        temporary_path.unlink(missing_ok=True)
-
-
-def _progress(
-    iterable: Iterable[dict[str, str]], total: int
-) -> Iterator[dict[str, str]]:
+def _progress(iterable: Iterable[dict[str, str]], total: int) -> Iterator[dict[str, str]]:
     try:
         from tqdm.auto import tqdm
     except ImportError:
-        def display_progress() -> Iterator[dict[str, str]]:
-            width = 24
-            for index, item in enumerate(iterable, start=1):
-                completed = min(width, round(width * index / max(total, 1)))
-                bar = "#" * completed + "-" * (width - completed)
-                print(
-                    f"\rCaching studies: [{bar}] {index}/{total}",
-                    end="\n" if index == total else "",
-                    flush=True,
-                )
-                yield item
-
-        return display_progress()
+        return iter(iterable)
     return iter(tqdm(iterable, total=total, desc="Caching studies", unit="study"))
 
 
+def _is_complete(study_dir: Path) -> bool:
+    return study_dir.is_dir() and all((study_dir / name).is_file() for name in OUTPUT_FILES)
+
+
 def _process_row(
-    row: dict[str, str],
-    row_number: int,
-    manifest_path: Path,
-    output_dir: Path,
+    row: dict[str, str], row_number: int, manifest_path: Path, output_dir: Path,
+    preprocess_config: dict[str, object], config_sha256: str,
 ) -> tuple[str, str | None]:
     study, cache_name = _row_study(row, manifest_path, row_number)
-    cache_path = output_dir / f"{cache_name}.npz"
-    include = _find_column(row, "include")
+    study_dir = output_dir / cache_name
+    include = _column(row, ("include",))
     if include and not _parse_bool(include, "include"):
         return "excluded", "Manifest include=false"
-    if cache_path.is_file():
+    if _is_complete(study_dir):
         return "cached", None
+    if study_dir.exists():
+        return "skipped", "Incomplete existing cache directory; remove it before rebuilding"
+    if not all((study.pet_path, study.ct_path, study.mask_path)):
+        return "skipped", "Missing one or more input volume paths"
+    assert study.pet_path is not None and study.ct_path is not None and study.mask_path is not None
 
-    from lymphoma.data.quality_control import check_study
+    from lymphoma.data.quality_control import Study, check_study
+    from lymphoma.data.preprocess import preprocess_pet, preprocess_study
 
-    qc_result = check_study(study)
+    qc_study = Study(study.study_id, study.patient_id, study.pet_path, study.ct_path, study.mask_path)
+    qc_result = check_study(qc_study)
+    if qc_result.reasons and not _is_expected_empty_negative_mask(row, qc_result.reasons):
+        return "skipped", "; ".join(qc_result.reasons)
     if qc_result.reasons:
-        reason = "; ".join(qc_result.reasons)
-        LOGGER.warning("Skipping %s: %s", study.study_id, reason)
-        return "skipped", reason
+        LOGGER.info("Accepting an empty mask for negative control %s", study.study_id)
 
     try:
-        from lymphoma.data.preprocess import preprocess_pet
-
-        if study.pet_path is None:
-            raise ValueError("Missing PET path.")
-        suv_flag = _find_column(row, "suv_available", "SUV available")
+        suv_flag = _column(row, ("suv_available", "SUV available"))
         is_suv = _parse_bool(suv_flag, "suv_available")
-        weight = _find_column(
-            row, "patient_weight_kg", "weight_kg", "Patient Weight (kg)"
-        )
-        dose = _find_column(
-            row, "injected_dose_bq", "dose_bq", "Injected Dose (Bq)"
-        )
-        elapsed = _find_column(row, "elapsed_seconds", "injection_to_scan_seconds")
-
-        ct_data, mask_data, affine, spacing = _load_aligned_volumes(study)
-        weight_kg = float(weight) if weight else None
-        dose_bq = float(dose) if dose else None
-        elapsed_seconds = float(elapsed) if elapsed else 0.0
+        weight = _column(row, ("patient_weight_kg", "weight_kg", "Patient Weight (kg)"))
+        dose = _column(row, ("injected_dose_bq", "dose_bq", "Injected Dose (Bq)"))
+        elapsed = _column(row, ("elapsed_seconds", "injection_to_scan_seconds"))
         output_dir.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(
-            prefix=f".{cache_name}.", dir=output_dir
-        ) as temporary_directory:
-            temporary_dir = Path(temporary_directory)
-            pet_path, suv_path = preprocess_pet(
-                study.pet_path,
-                temporary_dir / "pet.nii.gz",
-                temporary_dir / "suv.nii.gz",
-                is_suv=is_suv,
-                patient_weight_kg=weight_kg,
-                injected_dose_bq=dose_bq,
-                elapsed_seconds=elapsed_seconds,
-            )
-            pet_data = np.asanyarray(nib.load(str(pet_path)).dataobj)
-            suv_data = np.asanyarray(nib.load(str(suv_path)).dataobj)
-            if pet_data.shape != ct_data.shape or suv_data.shape != ct_data.shape:
-                raise ValueError(
-                    "Preprocessed PET/SUV shape does not match CT and mask."
+        with tempfile.TemporaryDirectory(prefix=f".{cache_name}.", dir=output_dir) as temp:
+            temp_dir = Path(temp)
+            pet_input = study.pet_path
+            if not is_suv:
+                _, suv_input = preprocess_pet(
+                    study.pet_path, temp_dir / "normalized_source_pet.nii.gz",
+                    temp_dir / "source_suv.nii.gz", is_suv=False,
+                    patient_weight_kg=float(weight) if weight else None,
+                    injected_dose_bq=float(dose) if dose else None,
+                    elapsed_seconds=float(elapsed) if elapsed else 0.0,
                 )
-            _write_cache(
-                cache_path,
-                pet_data,
-                suv_data,
-                ct_data,
-                mask_data,
-                affine,
-                spacing,
-                study,
+                pet_input = suv_input
+            outputs = preprocess_study(
+                study.ct_path, pet_input, study.mask_path, temp_dir / "processed",
+                **preprocess_config,
             )
+            images = [nib.load(str(outputs[name])) for name in ("pet.nii.gz", "ct.nii.gz", "mask.nii.gz", "suv.nii.gz")]
+            reference = images[0]
+            for name, image in zip(OUTPUT_FILES[:4], images, strict=True):
+                if image.shape != reference.shape or not np.allclose(image.affine, reference.affine, atol=1e-4):
+                    raise ValueError(f"Processed geometry mismatch in {name}")
+            spacing = np.asarray(reference.header.get_zooms()[:3], dtype=float)
+            target = preprocess_config["target_spacing_mm"]
+            target_spacing = np.repeat(float(target), 3) if isinstance(target, (int, float)) else np.asarray(target, dtype=float)
+            if not np.allclose(spacing, target_spacing, atol=1e-3):
+                raise ValueError(f"Processed spacing {spacing.tolist()} != target {target_spacing.tolist()}")
+            metadata = {
+                "patient_id": study.patient_id,
+                "study_id": study.study_id,
+                "preprocessing": preprocess_config,
+                "preprocessing_config_sha256": config_sha256,
+                "spacing_mm": spacing.tolist(),
+                "shape": list(reference.shape),
+                "source_files": {"pet": study.pet_path.name, "ct": study.ct_path.name, "mask": study.mask_path.name},
+            }
+            (temp_dir / "processed" / "meta.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+            os.replace(temp_dir / "processed", study_dir)
     except (OSError, ValueError, TypeError, RuntimeError) as error:
         LOGGER.warning("Skipping %s: %s", study.study_id, error)
         return "skipped", str(error)
     return "created", None
 
 
-def make_cache(manifest_path: Path, output_dir: Path) -> dict[str, int]:
-    """Run QC and preprocess each manifest study unless its cache already exists."""
+def make_cache(manifest_path: Path, output_dir: Path, config_path: Path | None = None) -> dict[str, int]:
+    """Generate contract-compatible 3 mm study caches using the T12/T13 pipeline."""
     manifest_path = Path(manifest_path)
     output_dir = Path(output_dir)
+    config_path = config_path or repository_root() / "configs" / "preprocess.yaml"
     if not manifest_path.is_file():
         raise FileNotFoundError(f"Manifest does not exist: {manifest_path}")
+    from lymphoma.data.preprocess import load_preprocess_config
+    preprocess_config = load_preprocess_config(Path(config_path))
+    config_sha256 = hashlib.sha256(Path(config_path).read_bytes()).hexdigest()
 
     with manifest_path.open(newline="", encoding="utf-8-sig") as file:
         reader = csv.DictReader(file)
-        required_groups = (
-            MODALITY_PATH_COLUMNS["pet_path"],
-            MODALITY_PATH_COLUMNS["ct_path"],
-            MODALITY_PATH_COLUMNS["mask_path"],
-        )
         columns = {name.casefold() for name in (reader.fieldnames or [])}
-        missing_groups = [
-            aliases[0]
-            for aliases in required_groups
-            if not any(alias.casefold() in columns for alias in aliases)
-        ]
-        if missing_groups:
-            raise ValueError(
-                "Manifest is missing image path columns: " + ", ".join(missing_groups)
-            )
+        for aliases in MODALITY_PATH_COLUMNS.values():
+            if not any(alias.casefold() in columns for alias in aliases):
+                raise ValueError(f"Manifest missing required path column: {aliases[0]}")
         rows = list(reader)
-
-    output_dir.mkdir(parents=True, exist_ok=True)
-    names = []
-    for row_number, row in enumerate(rows, start=1):
-        _, name = _row_study(row, manifest_path, row_number)
-        names.append(name)
+    names = [_row_study(row, manifest_path, i)[1] for i, row in enumerate(rows, start=1)]
     if len(set(names)) != len(names):
-        raise ValueError(
-            "Manifest contains duplicate subject IDs; cache filenames collide."
-        )
+        raise ValueError("Manifest contains duplicate study IDs; cache directories collide.")
 
     counts = {"created": 0, "cached": 0, "skipped": 0, "excluded": 0}
     for row_number, row in enumerate(_progress(rows, len(rows)), start=1):
-        status, reason = _process_row(row, row_number, manifest_path, output_dir)
+        status, reason = _process_row(row, row_number, manifest_path, output_dir, preprocess_config, config_sha256)
         counts[status] += 1
-        if status == "excluded":
-            LOGGER.info("Excluding row %d: %s", row_number, reason)
+        if reason:
+            LOGGER.warning("%s: %s", _column(row, IDENTIFIER_COLUMNS["study_id"]) or row_number, reason)
     return counts
 
 
 def main() -> None:
-    """Parse paths and create the processed-volume cache."""
+    """Create the ignored local processed-volume cache."""
     parser = argparse.ArgumentParser(description=__doc__)
     root = repository_root()
-    parser.add_argument(
-        "--manifest",
-        type=Path,
-        default=root / "data" / "manifest.csv",
-        help="Project CSV manifest.",
-    )
-    parser.add_argument(
-        "--output-dir",
-        type=Path,
-        default=root / "data" / "processed",
-        help="Directory for per-subject NPZ caches.",
-    )
+    parser.add_argument("--manifest", type=Path, default=root / "data" / "manifest.csv")
+    parser.add_argument("--output-dir", type=Path, default=root / "data" / "processed")
+    parser.add_argument("--config", type=Path, default=root / "configs" / "preprocess.yaml")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
-    counts = make_cache(args.manifest, args.output_dir)
-    LOGGER.info(
-        "Cache complete: %(created)d created, %(cached)d already cached, "
-        "%(skipped)d failed QC/processing, %(excluded)d excluded by manifest.",
-        counts,
-    )
+    counts = make_cache(args.manifest, args.output_dir, args.config)
+    LOGGER.info("Cache complete: %(created)d created, %(cached)d already cached, %(skipped)d failed QC/processing, %(excluded)d excluded.", counts)
 
 
 if __name__ == "__main__":

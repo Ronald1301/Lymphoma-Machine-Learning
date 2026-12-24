@@ -11,7 +11,7 @@ No hay roles fijos. El trabajo se agrupa por **componente** (lo que estamos cons
 
 1. **Todos en todas las fases.** Cada fase tiene tareas obligatorias de Ronald, Agustin, Dylan y Abel.
 2. **Todos en todos los componentes.** Cada persona escribe una parte de los datos, del modelo, de las métricas y del despliegue.
-3. **Todos entrenan.** Ronald el baseline PET+CT, Abel el PET-only, Agustin la variante con desalineación y Dylan una repeticion del baseline con semilla 13; Ronald y Dylan escriben juntos la loss y el bucle (T18). Además todos corren el smoke test en su cuenta (T24). El prior anatómico (T34-T35) es opcional.
+3. **Todos entrenan.** Ronald coordina PET+CT (T25), Abel coordina PET-only (T26) y los cuatro ejecutan ambas modalidades según el [reparto por fold](#reparto-de-corridas-por-fold-t25-y-t26). Agustín lleva la variante con desalineación y Dylan la repetición con semilla 13. Ronald y Dylan trabajan en la loss y el bucle (T18); todos corren el smoke test en su cuenta (T24). El prior anatómico (T34-T35) es opcional.
 4. **Revisión en anillo.** Cada PR lo revisa el siguiente en la lista Ronald→Agustin→Dylan→Abel→Ronald. Así todos conocen el código de todos.
 5. **Coordinación rotativa.** Cada semana coordina una persona: mantiene el tablero, convoca el daily de 10 min, desbloquea issues sin avance en 48 h y hace merge de PRs aprobados. Rota Ronald→Agustin→Dylan→Abel.
 6. **Tareas de todos** (marcadas con `*` en las tablas): decisiones y trabajos que hacemos todos (cuentas, partición, smoke test, tests, verificación cruzada, entrega).
@@ -21,7 +21,7 @@ No hay roles fijos. El trabajo se agrupa por **componente** (lo que estamos cons
 | Componente | Ronald | Agustin | Dylan | Abel |
 |---|---|---|---|---|
 | **Base** | T01, T05*, T06, T23* | T02, T05*, T23* | T03, T04, T05*, T23* | T05*, T23* |
-| **Datos** | T10* | T10*, T11 | T07, T10*, T13 | T08, T09, T10*, T12, T14 |
+| **Datos** | T10*, T14 | T10*, T11 | T07, T10*, T13 | T08, T09, T10*, T12 |
 | **Modelo** | T17, T18, T34 | T29 | T15, T18, T19 | T16 |
 | **Entrenamiento** | T24*, T25 | T24*, T30 | T24*, T31 | T24*, T26, T35 |
 | **Evaluación** | T22, T27, T28, T32, T36, T42 | T20, T21, T37, T38 | T39 | T33, T40, T41 |
@@ -35,7 +35,7 @@ No hay roles fijos. El trabajo se agrupa por **componente** (lo que estamos cons
 | Fase | Ronald | Agustin | Dylan | Abel |
 |---|---|---|---|---|
 | **0 · Arranque** | T01, T05*, T06 | T02, T05* | T03, T04, T05* | T05* |
-| **1 · Datos** | T10* | T10*, T11 | T07, T10*, T13 | T08, T09, T10*, T12, T14 |
+| **1 · Datos** | T10*, T14 | T10*, T11 | T07, T10*, T13 | T08, T09, T10*, T12 |
 | **2 · Código base** | T17, T18, T22, T23* | T20, T21, T23* | T15, T18, T19, T23* | T16, T23* |
 | **3 · Baselines** | T24*, T25, T27, T28 | T24* | T24* | T24*, T26 |
 | **4 · Mejoras** | T32, T34 | T29, T30 | T31 | T33, T35 |
@@ -64,7 +64,7 @@ No hay roles fijos. El trabajo se agrupa por **componente** (lo que estamos cons
 |---|---|---|---|---|---|---|---|---|
 | 1 | 2-8 nov | 0 | Ronald | T01, T06 | T02 | T03, T04 | - | T05 |
 | 2 | 9-15 nov | 1, 2, 7 | Agustin | T17, T18 | T20, T48 | T07, T15, T18 | T08, T09, T16 | T10 |
-| 3 | 16-22 nov | 1, 2, 7 | Dylan | T22 | T11, T21 | T13, T19 | T12, T14 | T23 |
+| 3 | 16-22 nov | 1, 2, 7 | Dylan | T14, T22 | T11, T21 | T13, T19 | T12 | T23 |
 | 4 | 23 nov - 1 dic | 3, 4 | Abel | T25, T27, T28 | T29 | T31 | T26 | T24 |
 | 5 | 2-8 dic | 4, 7 | Ronald | T32, T34 (opc.) | T30, T49 | T31* | T33, T35 (opc.) | - |
 | 6 | 9-13 dic | 5, 6 | Agustin | T36, T46 | T37, T38, T45 | T39, T43 | T40, T41, T44 | - |
@@ -83,19 +83,19 @@ Las tareas **logísticas** (repo, entorno, contratos, convenciones, profesor, de
 
 | Persona | Logísticas | Técnicas |
 |---|---|---|
-| Ronald | T01, T06, T46, T52 | T17, T18, T22, T25, T27, T28, T32, T34 (opc.), T36, T42, T50 |
+| Ronald | T01, T06, T14, T46, T52 | T17, T18, T22, T25, T27, T28, T32, T34 (opc.), T36, T42, T50 |
 | Agustin | T02, T48 | T11, T20, T21, T29, T30, T37, T38, T45, T49 |
 | Dylan | T03, T04, T07 | T13, T15, T18, T19, T31, T39, T43, T47 (opc.), T51 |
-| Abel | T14, T53 | T08, T09, T12, T16, T26, T33, T35 (opc.), T40, T41, T44 |
+| Abel | T53 | T08, T09, T12, T16, T26, T33, T35 (opc.), T40, T41, T44 |
 
 ## Carga estimada por persona
 
 | Persona | Tareas | Logísticas (h) | Técnicas (h) | De todos (h) | **Total obligatorio (h)** | Opcionales (h) |
 |---|---:|---:|---:|---:|---:|---:|
-| Ronald | 21 | 17 | 78 | 11 | **106** | 16 |
+| Ronald | 22 | 25 | 78 | 11 | **114** | 16 |
 | Agustin | 17 | 16 | 88 | 11 | **115** | 0 |
 | Dylan | 18 | 22 | 80 | 11 | **113** | 16 |
-| Abel | 18 | 16 | 88 | 11 | **115** | 16 |
+| Abel | 17 | 8 | 88 | 11 | **107** | 16 |
 
 Esfuerzo: S ≈ 3 h, M ≈ 8 h, L ≈ 16 h (incluye esperas de entrenamiento). Es una estimación gruesa solo para balancear. Las tareas de todos reparten las horas por igual y las de varios responsables también. No incluye el tiempo semanal de coordinación (~2 h).
 
@@ -116,7 +116,7 @@ Esfuerzo: S ≈ 3 h, M ≈ 8 h, L ≈ 16 h (incluye esperas de entrenamiento). E
 | T11 | Implementar y congelar el split por paciente | 1 | Datos | Técnica | Agustin | Dylan | M | T09, T10 |
 | T12 | Preprocesado de PET: SUV, log1p y escalado robusto | 1 | Datos | Técnica | Abel | Ronald | M | T09 |
 | T13 | Preprocesado de CT y geometría: HU, resample a 3 mm y recorte de cuerpo | 1 | Datos | Técnica | Dylan | Abel | M | T09 |
-| T14 | Caché de volúmenes y verificación visual de 10 casos | 1 | Datos | Logística | Abel | Ronald | M | T12, T13 |
+| T14 | Caché de volúmenes y verificación visual de 10 casos | 1 | Datos | Logística | Ronald | Agustin | M | T12, T13 |
 | T15 | Dataset y DataLoader MONAI | 2 | Modelo | Técnica | Dylan | Abel | M | T03 |
 | T16 | Aumentaciones conjuntas | 2 | Modelo | Técnica | Abel | Ronald | M | T15 |
 | T17 | Modelo SegResNet compacto y variante PET-only | 2 | Modelo | Técnica | Ronald | Agustin | S | T15 |
@@ -361,15 +361,18 @@ Normalización anatómica y espacio común.
 
 ### T14 · Caché de volúmenes y verificación visual de 10 casos
 
-**Componente:** Datos · **Tipo:** Logística · **Responsable:** Abel · **Revisor:** Ronald · **Esfuerzo:** M (~8 h)  
-**Etiquetas:** `fase-1` `datos` `calidad` `logistica` `Abel`  
+**Componente:** Datos · **Tipo:** Logística · **Responsable:** Ronald · **Revisor:** Agustin · **Esfuerzo:** M (~8 h)
+**Etiquetas:** `fase-1` `datos` `calidad` `logistica` `Ronald`
 **Depende de:** T12, T13
 
-Evitar repetir el preprocesado en cada sesión de GPU y comprobar que todo está bien alineado.
+Evitar repetir el preprocesado y usar la caché compartida desde Kaggle o Colab sin mantener una copia completa en las laptops.
 
-- [ ] Caché en data/processed/ con una corrida del pipeline completo
-- [ ] 10 casos revisados visualmente (PET, CT y máscara superpuestos); cada integrante revisa 2-3 y deja su captura en el issue
-- [ ] Caché subida a un dataset privado de Kaggle/Drive para usarla desde las sesiones de GPU de todos
+- [x] Caché completa generada con T12/T13 y subida a `cache/` en Hugging Face; inventario y procedencia publicados para 180 estudios (11,259,435,956 bytes; revisión y evidencia en el issue #27)
+- [x] Diez o más casos revisados visualmente con PET, CT y máscara; evidencia registrada en el issue #27
+- [ ] En Kaggle o Colab, descargar a almacenamiento temporal únicamente train+validation del fold acordado, validar tamaño y SHA-256 de todos los archivos y confirmar que T15 consume un batch
+- [ ] Registrar en el issue #27 la salida del smoke test, fold, revisión de Hugging Face y tamaño preparado; cerrar T14 tras confirmarlo
+
+La copia completa permanece en Hugging Face. `data/processed/` solo se crea en el almacenamiento efímero de la sesión cloud; el selector no descarga el test. No se requiere copia local en laptops ni dataset privado adicional de Kaggle/Drive.
 
 ---
 
@@ -508,9 +511,9 @@ Comprobar que el pipeline aprende y que funciona igual en las cuatro cuentas ant
 **Etiquetas:** `fase-3` `entrenamiento` `Ronald`  
 **Depende de:** T24
 
-Modelo de referencia del proyecto.
+Modelo de referencia del proyecto. Ronald coordina T25; los responsables de ejecutar y revisar cada fold están en el [reparto de corridas](#reparto-de-corridas-por-fold-t25-y-t26).
 
-- [ ] configs/baseline_petct.yaml versionado
+- [x] `configs/baseline_petct.yaml` versionado
 - [ ] 150-250 épocas máximas con early stopping, semilla 13
 - [ ] Logs y mejor checkpoint guardados (fuera de git, con enlace en results/)
 
@@ -520,10 +523,24 @@ Modelo de referencia del proyecto.
 **Etiquetas:** `fase-3` `entrenamiento` `Abel`  
 **Depende de:** T24
 
-Ablación que mide el valor de la CT, lanzada desde otra cuenta para repartir cuota de GPU.
+Ablación que mide el valor de la CT. Abel coordina T26; cada integrante ejecuta PET-only y PET+CT en su fold. Las dos modalidades se siguen en issues separados.
 
 - [ ] Mismo presupuesto de épocas, parche y semilla que el baseline PET+CT
 - [ ] configs/baseline_petonly.yaml y logs guardados
+
+#### Reparto de corridas por fold (T25 y T26)
+
+| Fold | PET+CT (T25) | PET-only (T26) | Ejecuta | Revisa los resultados |
+|---|---|---|---|---|
+| 0 | [#96](https://github.com/Ronald1301/Lymphoma-Machine-Learning/issues/96) | [#101](https://github.com/Ronald1301/Lymphoma-Machine-Learning/issues/101) | Ronald | Agustín |
+| 1 | [#97](https://github.com/Ronald1301/Lymphoma-Machine-Learning/issues/97) | [#102](https://github.com/Ronald1301/Lymphoma-Machine-Learning/issues/102) | Agustín | Dylan |
+| 2 | [#98](https://github.com/Ronald1301/Lymphoma-Machine-Learning/issues/98) | [#103](https://github.com/Ronald1301/Lymphoma-Machine-Learning/issues/103) | Dylan | Abel |
+| 3 | [#99](https://github.com/Ronald1301/Lymphoma-Machine-Learning/issues/99) | [#104](https://github.com/Ronald1301/Lymphoma-Machine-Learning/issues/104) | Abel | Ronald |
+| 4 | [#100](https://github.com/Ronald1301/Lymphoma-Machine-Learning/issues/100) | [#105](https://github.com/Ronald1301/Lymphoma-Machine-Learning/issues/105) | Pendiente según cuota | Siguiente en el anillo tras la asignación |
+
+Después de T24, las corridas pueden ejecutarse en paralelo. Cada corrida parte de su propia inicialización (semilla 13) y solo se reanuda desde su propio `last.pt`. Para comparar modalidades se conserva el mismo split congelado, commit, parche, presupuesto y criterio de selección. Guardar por modalidad y fold el YAML efectivo, `train_log.csv`, `train_summary.json` y las rutas persistentes a `last.pt` y `best.pt`. La caché de T14 se prepara con train y validación; el test se reserva para T36.
+
+Los issues generales [#31](https://github.com/Ronald1301/Lymphoma-Machine-Learning/issues/31) y [#32](https://github.com/Ronald1301/Lymphoma-Machine-Learning/issues/32) se cerraron como reemplazados. Que se hayan cerrado no significa que las corridas estén hechas: las tareas que dependen de T25 o T26 usan los resultados de los tickets de la modalidad correspondiente.
 
 ### T27 · Análisis inicial en validación: vóxel y lesión
 
