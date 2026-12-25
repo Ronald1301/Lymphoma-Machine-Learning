@@ -96,3 +96,15 @@ Si el control de calidad descarta un estudio, se marca con `include = false` en 
 3. Cada sesión de Kaggle/Colab descarga a su espacio temporal únicamente los estudios train/validation del fold, verifica todos los archivos contra los SHA-256 del inventario y los deja en `data/processed/` para el DataLoader MONAI existente. El test y los pacientes fuera de los folds no se descargan.
 4. La caché derivada también es pública porque el dataset de Hugging Face es público. Tokens de lectura/escritura se guardan como secretos y no se versionan.
 5. La ejecución del fetcher y un batch real de T15 en la nube son evidencia pendiente antes de cerrar T14 (#27). Los checkpoints y resultados se guardan aparte y corresponden a T18.
+
+
+## T22 ? Rejilla para las métricas de TMTV
+
+**Estado:** acuerdo del equipo, 2026-12-24: calcular las métricas de TMTV en la rejilla procesada isotópica de 3 mm.
+
+- Usar `data/processed/<study_id>/mask.nii.gz` como referencia y la predicción binaria en exactamente la misma forma y afín.
+- Calcular TMTV de referencia y predicho con el volumen físico derivado de la afín (0,027 mL esperado por vóxel). No mezclar el `tmtv_ml` original del manifiesto con una predicción de 3 mm.
+- Usar el único estudio basal por paciente fijado en T10. Los controles negativos se conservan y se informan aparte; su error relativo no está definido.
+- Integrar las métricas de TMTV en la tabla por paciente de T20 mediante `patient_id`, preservando `study_id` desde la fila TMTV.
+- Reportar Bland–Altman, ICC(A,1) con IC95% por bootstrap y Spearman como complemento. Usar semilla 13 y 2.000 réplicas.
+- Reservar el test para T36; no elegir umbrales ni reglas con esos datos.

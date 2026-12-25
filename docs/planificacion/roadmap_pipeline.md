@@ -414,9 +414,9 @@ Detección por lesión con criterio declarado.
 
 Acuerdo de TMTV frente a la referencia.
 
-- [ ] TMTV predicho y de referencia; error absoluto y relativo
-- [ ] Bland-Altman (sesgo y límites 95%) e ICC(A,1) con IC95%
-- [ ] Spearman solo como complemento
+- [x] TMTV predicho y de referencia; error absoluto y relativo
+- [x] Bland-Altman (sesgo y límites 95%) e ICC(A,1) con IC95%
+- [x] Spearman solo como complemento
 
 #### T23 · Tests unitarios y CI: cada persona testea lo que construyó
 

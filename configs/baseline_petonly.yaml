@@ -56,5 +56,9 @@ inference:
   threshold: 0.5
   sw_batch_size: 4
 
+evaluation:
+  tmtv_bootstrap_replicates: 2000
+  tmtv_bootstrap_seed: 13
+
 output:
   results_dir: results/baseline_petonly

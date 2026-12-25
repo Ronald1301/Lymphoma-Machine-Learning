@@ -205,16 +205,19 @@ output:
 
 Los cuatro YAML comparten estas claves. Una clave nueva se añade en todos, con su valor por defecto.
 
+## Decisión cerrada
+
+- **Rejilla de evaluación (acuerdo del equipo, 2026-12-24):** T20–T22 calculan sus métricas en la rejilla procesada isotópica de 3 mm. La predicción y la máscara procesada deben compartir forma y afín. El `tmtv_ml` original del manifiesto no se compara directamente con una predicción en 3 mm.
+
 ## Puntos abiertos
 
-Decisiones que el borrador del roadmap no fija y que hay que cerrar en la revisión de este PR:
+Decisiones que el borrador del roadmap aún no fija:
 
 1. **`splits.json` y `.gitignore`.** T11 pide que `data/splits/splits.json` esté versionado en git, pero `.gitignore` excluye toda la carpeta `/data/`. Hace falta una excepción (`!/data/splits/`) o mover el archivo fuera de `data/`.
-2. **Rejilla de evaluación.** Este documento propone calcular las métricas en la rejilla de 3 mm (predicción frente a `mask.nii.gz` procesada). La alternativa es llevar la predicción a la resolución original y comparar con `SEG.nii.gz`. La primera es más simple; la segunda evita que el remuestreo altere la referencia, sobre todo en lesiones pequeñas. `tmtv_ml` del manifiesto (resolución original) permite medir esa diferencia.
-3. **`pet_path` y `ct_path`.** Confirmar que apuntan a `SUV.nii.gz` y `CTres.nii.gz`, y no a `PET.nii.gz` y `CT.nii.gz`.
-4. **Formato de `study_id`.** Se confirma en T07, al ver los nombres reales de las carpetas.
-5. **Evaluaciones con desplazamiento sintético (T32, T38).** Falta decidir dónde se guardan sus predicciones y métricas. Opción: un experimento por condición (`<exp>__shift_mild`, `<exp>__shift_moderate`).
-6. **Valores provisionales del YAML:** `batch_size`, `max_epochs` y `threshold`.
+2. **`pet_path` y `ct_path`.** Confirmar que apuntan a `SUV.nii.gz` y `CTres.nii.gz`, y no a `PET.nii.gz` y `CT.nii.gz`.
+3. **Formato de `study_id`.** Se confirma en T07, al ver los nombres reales de las carpetas.
+4. **Evaluaciones con desplazamiento sintético (T32, T38).** Falta decidir dónde se guardan sus predicciones y métricas. Opción: un experimento por condición (`<exp>__shift_mild`, `<exp>__shift_moderate`).
+5. **Valores provisionales del YAML:** `batch_size`, `max_epochs` y `threshold`.
 
 ## Cómo cambiar un contrato
 
