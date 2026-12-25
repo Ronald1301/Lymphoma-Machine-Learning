@@ -167,6 +167,20 @@ def test_selection_score_penalizes_volume_errors() -> None:
     assert selection_score(dice=float("nan"), fpv_ml=0, fnv_ml=0, fpv_penalty_per_ml=0, fnv_penalty_per_ml=0) == -np.inf
 
 
+def test_training_reiterates_short_loader_for_t24(tmp_path: Path) -> None:
+    root, cfg = _setup(tmp_path)
+    cfg["training"].update(batch_size=2, batches_per_epoch=10, max_epochs=1)
+
+    summary = run_training(cfg, repo_root=root, device="cpu")
+
+    checkpoint = torch.load(
+        root / "checkpoints/tiny/last.pt", map_location="cpu", weights_only=False,
+    )
+    steps = {int(state["step"]) for state in checkpoint["optimizer_state_dict"]["state"].values()}
+    assert steps == {10}
+    assert summary["optimizer_steps_per_epoch"] == [10]
+
+
 def test_run_training_writes_log_checkpoints_and_resumes(tmp_path: Path) -> None:
     root, cfg = _setup(tmp_path)
     summary = run_training(cfg, repo_root=root, device="cpu")

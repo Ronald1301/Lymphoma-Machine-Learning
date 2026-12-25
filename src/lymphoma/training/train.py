@@ -12,6 +12,7 @@ import json
 import math
 import random
 from dataclasses import dataclass
+from itertools import chain, islice, repeat
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -403,6 +404,20 @@ def run_training(config: Mapping[str, Any], *, repo_root: Path | None = None, de
     train_loader = loaders["train"]
     val_loader = loaders["val"]
 
+    batches_per_epoch = training_cfg.get("batches_per_epoch")
+    optimizer_steps_per_epoch: list[int] = []
+    optimizer_steps = 0
+    if batches_per_epoch is not None:
+        if type(batches_per_epoch) is not int or batches_per_epoch <= 0 or not len(train_loader):
+            raise ValueError("batches_per_epoch requires a positive integer and a non-empty train loader.")
+        loader_passes = math.ceil(batches_per_epoch / len(train_loader))
+
+        def count_optimizer_step(*_: Any) -> None:
+            nonlocal optimizer_steps
+            optimizer_steps += 1
+
+        optimizer.register_step_post_hook(count_optimizer_step)
+
     max_epochs = int(training_cfg.get("max_epochs", 250))
     val_every = int(training_cfg.get("val_every", 5))
     patience = int(training_cfg.get("early_stopping_patience", 25))
@@ -440,15 +455,22 @@ def run_training(config: Mapping[str, Any], *, repo_root: Path | None = None, de
                 history = list(csv.DictReader(handle))
 
     for epoch in range(start_epoch, max_epochs + 1):
+        batches = train_loader
+        if batches_per_epoch is not None:
+            batches = islice(chain.from_iterable(repeat(train_loader, loader_passes)), batches_per_epoch)
+            optimizer_steps = 0
         train_result = train_one_epoch(
             model=model,
-            loader=train_loader,
+            loader=batches,
             optimizer=optimizer,
             loss_fn=loss_fn,
             device=torch_device,
             scaler=scaler,
             amp=amp,
         )
+        if batches_per_epoch is not None:
+            optimizer_steps_per_epoch.append(optimizer_steps)
+            print(f"Epoch {epoch}: {train_result.batches} batches, {optimizer_steps} optimizer updates", flush=True)
 
         row: dict[str, Any] = {
             "epoch": epoch,
@@ -521,5 +543,8 @@ def run_training(config: Mapping[str, Any], *, repo_root: Path | None = None, de
         "checkpoint_dir": str(checkpoint_dir),
         "train_log": str(log_path),
     }
+    if batches_per_epoch is not None:
+        summary["batches_per_epoch"] = batches_per_epoch
+        summary["optimizer_steps_per_epoch"] = optimizer_steps_per_epoch
     _write_json(results_dir / "train_summary.json", summary)
     return summary

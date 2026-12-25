@@ -6,11 +6,15 @@ from pathlib import Path
 import subprocess
 from time import perf_counter
 
+import nibabel as nib
+import numpy as np
 import pandas as pd
 import torch
 import yaml
 
 from lymphoma.data.dataset import load_manifest, load_splits, resolve_split_patient_ids, select_studies
+from lymphoma.evaluation.infer import run_inference
+from lymphoma.evaluation.lesion import DETECTION_IOU, lesion_metrics
 from lymphoma.training.train import load_checkpoint, load_config, run_training
 
 
@@ -29,10 +33,40 @@ def select_cases(manifest: Path, splits: dict, study_ids: list[str]) -> pd.DataF
     return selected
 
 
+def evaluate_final_checkpoint(config: dict, root: Path, checkpoint: Path) -> dict:
+    """Report lesion recovery on the training cases at the final epoch."""
+    inference_config = {**config, "output": {"results_dir": str(checkpoint.parent.parent / "results/final")}}
+    inference = run_inference(
+        inference_config, checkpoint_path=checkpoint, split="train", repo_root=root, device="cuda",
+    )
+    studies = []
+    for row in inference["outputs"]:
+        reference = nib.load(root / config["data"]["processed_dir"] / row["study_id"] / "mask.nii.gz")
+        prediction = nib.load(row["pred"])
+        if reference.shape != prediction.shape or not np.allclose(reference.affine, prediction.affine):
+            raise ValueError(f"Prediction and reference grids differ for {row['study_id']}")
+        scores = lesion_metrics(
+            np.asarray(reference.dataobj) > 0.5, np.asarray(prediction.dataobj),
+            float(abs(np.linalg.det(reference.affine[:3, :3])) / 1000),
+        )
+        studies.append({
+            "study_id": row["study_id"],
+            "reference_lesions": scores.n_reference,
+            "detected_lesions": scores.n_detected,
+            "false_positive_lesions": scores.n_false_positive,
+        })
+    return {
+        "epoch": inference["checkpoint_epoch"],
+        "threshold": inference["threshold"],
+        "detection_iou": DETECTION_IOU,
+        "studies": studies,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--study-id", nargs="+", required=True)
-    parser.add_argument("--epochs", type=int, choices=range(10, 21), default=10)
+    parser.add_argument("--epochs", type=int, choices=range(10, 21))
     parser.add_argument("--run-dir", type=Path, required=True)
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
@@ -40,6 +74,8 @@ def main() -> None:
         raise RuntimeError("Enable a GPU in Kaggle or Colab for T24")
     root = Path.cwd()
     config = load_config(root / "configs/baseline_petct.yaml")
+    config["training"].update(load_config(root / "configs/t24_smoke.yaml")["training"])
+    epochs_requested = args.epochs or config["training"]["max_epochs"]
     data = config["data"]
     selected = select_cases(root / data["manifest"], load_splits(root / data["splits"]), args.study_id)
     receipt_path = root / data["processed_dir"] / "hf_cache_fold_manifest.json"
@@ -53,23 +89,23 @@ def main() -> None:
     checkpoint_dir = run_dir / "checkpoints"
     config_path = run_dir / "config.yaml"
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
-    config["experiment"] = "t24_overfit_petct"
+    config["experiment"] = "t24_overfit_petct_patch48_steps10"
     config["t24"] = {
         "studies": selected.study_id.tolist(),
         "cache_revision": receipt["dataset_revision"],
         "commit": revision,
     }
     data.update(manifest=str(manifest), splits=str(split), fold=0)
-    config["training"].update(max_epochs=args.epochs, checkpoint_dir=str(checkpoint_dir))
+    config["training"].update(max_epochs=epochs_requested, checkpoint_dir=str(checkpoint_dir))
     config["output"]["results_dir"] = str(run_dir / "results")
 
     if args.resume:
         previous = load_config(config_path)
-        previous["training"]["max_epochs"] = args.epochs
+        previous["training"]["max_epochs"] = epochs_requested
         if previous != config:
             raise ValueError("Resume requires the same commit, studies, cache and configuration")
         checkpoint = load_checkpoint(checkpoint_dir / "last.pt", torch.device("cpu"))
-        if int(checkpoint["epoch"]) >= args.epochs:
+        if int(checkpoint["epoch"]) >= epochs_requested:
             raise ValueError("--epochs must exceed the epoch saved in last.pt")
         del checkpoint
     else:
@@ -96,6 +132,8 @@ def main() -> None:
         "elapsed_seconds": elapsed,
         "mean_seconds_per_epoch": elapsed / epochs,
         "peak_torch_reserved_mib": torch.cuda.max_memory_reserved() / 2**20,
+        "patch_size": config["training"]["patch_size"],
+        "lesions": evaluate_final_checkpoint(config, root, checkpoint_dir / "last.pt"),
         "evaluation": "overfit_on_training_cases",
     }
     report = run_dir / f"t24_epochs_{summary['start_epoch']}-{summary['last_epoch']}.json"
