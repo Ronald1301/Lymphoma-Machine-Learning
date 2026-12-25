@@ -8,10 +8,26 @@ from pathlib import Path
 
 import nibabel as nib
 import numpy as np
+import pytest
 import torch
 import yaml
 
 from lymphoma.training.train import load_config, run_training, selection_score
+
+
+def test_t24_restricts_overfit_to_fold_zero_training_cases(tmp_path):
+    from lymphoma.training.smoke import select_cases
+
+    manifest = tmp_path / "manifest.csv"
+    _write_manifest(manifest, [
+        dict(_make_case(tmp_path, name, with_lesion=True), n_lesions=1)
+        for name in ("A", "B", "C", "D")
+    ])
+    splits = {"mode": "5fold", "folds": {"0": {"train": ["P_A", "P_B", "P_C"], "val": []}},
+              "test": ["P_D"]}
+    assert select_cases(manifest, splits, ["B", "A"]).study_id.tolist() == ["A", "B"]
+    with pytest.raises(ValueError, match="fold 0"):
+        select_cases(manifest, splits, ["A", "D"])
 
 
 def _write_nifti(path: Path, data: np.ndarray) -> None:
