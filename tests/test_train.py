@@ -12,7 +12,26 @@ import pytest
 import torch
 import yaml
 
-from lymphoma.training.train import load_config, run_training, selection_score
+from lymphoma.training.train import _restore_rng_state, load_config, run_training, selection_score
+
+
+def test_restore_cuda_rng_passes_cpu_byte_tensors(monkeypatch):
+    original = torch.get_rng_state()
+    saved = [original.to(dtype=torch.int16), original.flip(0).to(dtype=torch.int16)]
+    restored = []
+
+    def set_cuda_states(states):
+        for state in states:
+            assert state.device.type == "cpu"
+            assert state.dtype == torch.uint8
+            restored.append(state)
+
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(torch.cuda, "set_rng_state_all", set_cuda_states)
+    _restore_rng_state({"cuda": saved}, torch.device("cuda"))
+    assert len(restored) == 2
+    assert torch.equal(restored[0], original)
+    assert torch.equal(restored[1], original.flip(0))
 
 
 def test_t24_restricts_overfit_to_fold_zero_training_cases(tmp_path):

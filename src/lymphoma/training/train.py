@@ -218,7 +218,8 @@ def _restore_rng_state(state: Mapping[str, Any], device: torch.device) -> None:
         torch.set_rng_state(torch_state)
     cuda_state = state.get("cuda", [])
     if device.type == "cuda" and torch.cuda.is_available() and cuda_state:
-        torch.cuda.set_rng_state_all(cuda_state)
+        # map_location can move these tensors to CUDA, but generators expect CPU bytes.
+        torch.cuda.set_rng_state_all([rng.cpu().to(dtype=torch.uint8) for rng in cuda_state])
 
 
 def _write_json(path: Path, payload: dict[str, Any]) -> None:
