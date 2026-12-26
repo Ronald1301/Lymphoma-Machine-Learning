@@ -8,10 +8,45 @@ from pathlib import Path
 
 import nibabel as nib
 import numpy as np
+import pytest
 import torch
 import yaml
 
-from lymphoma.training.train import load_config, run_training, selection_score
+from lymphoma.training.train import _restore_rng_state, load_config, run_training, selection_score
+
+
+def test_restore_cuda_rng_passes_cpu_byte_tensors(monkeypatch):
+    original = torch.get_rng_state()
+    saved = [original.to(dtype=torch.int16), original.flip(0).to(dtype=torch.int16)]
+    restored = []
+
+    def set_cuda_states(states):
+        for state in states:
+            assert state.device.type == "cpu"
+            assert state.dtype == torch.uint8
+            restored.append(state)
+
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(torch.cuda, "set_rng_state_all", set_cuda_states)
+    _restore_rng_state({"cuda": saved}, torch.device("cuda"))
+    assert len(restored) == 2
+    assert torch.equal(restored[0], original)
+    assert torch.equal(restored[1], original.flip(0))
+
+
+def test_t24_restricts_overfit_to_fold_zero_training_cases(tmp_path):
+    from lymphoma.training.smoke import select_cases
+
+    manifest = tmp_path / "manifest.csv"
+    _write_manifest(manifest, [
+        dict(_make_case(tmp_path, name, with_lesion=True), n_lesions=1)
+        for name in ("A", "B", "C", "D")
+    ])
+    splits = {"mode": "5fold", "folds": {"0": {"train": ["P_A", "P_B", "P_C"], "val": []}},
+              "test": ["P_D"]}
+    assert select_cases(manifest, splits, ["B", "A"]).study_id.tolist() == ["A", "B"]
+    with pytest.raises(ValueError, match="fold 0"):
+        select_cases(manifest, splits, ["A", "D"])
 
 
 def _write_nifti(path: Path, data: np.ndarray) -> None:
@@ -130,6 +165,20 @@ def test_selection_score_penalizes_volume_errors() -> None:
     assert good > bad
     # NaN dice (no lesion cases) must not win over a real score.
     assert selection_score(dice=float("nan"), fpv_ml=0, fnv_ml=0, fpv_penalty_per_ml=0, fnv_penalty_per_ml=0) == -np.inf
+
+
+def test_training_reiterates_short_loader_for_t24(tmp_path: Path) -> None:
+    root, cfg = _setup(tmp_path)
+    cfg["training"].update(batch_size=2, batches_per_epoch=10, max_epochs=1)
+
+    summary = run_training(cfg, repo_root=root, device="cpu")
+
+    checkpoint = torch.load(
+        root / "checkpoints/tiny/last.pt", map_location="cpu", weights_only=False,
+    )
+    steps = {int(state["step"]) for state in checkpoint["optimizer_state_dict"]["state"].values()}
+    assert steps == {10}
+    assert summary["optimizer_steps_per_epoch"] == [10]
 
 
 def test_run_training_writes_log_checkpoints_and_resumes(tmp_path: Path) -> None:
