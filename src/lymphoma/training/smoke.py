@@ -1,4 +1,4 @@
-"""Run the T24 overfit check on 2–4 training studies from the frozen fold 0."""
+"""Run the T24 overfit check on 2–4 training studies from a frozen fold."""
 
 import argparse
 import json
@@ -18,16 +18,21 @@ from lymphoma.evaluation.lesion import DETECTION_IOU, lesion_metrics
 from lymphoma.training.train import load_checkpoint, load_config, run_training
 
 
-def select_cases(manifest: Path, splits: dict, study_ids: list[str]) -> pd.DataFrame:
-    """Select only the requested lesion-positive studies from fold 0 training."""
+def select_cases(
+    manifest: Path,
+    splits: dict,
+    study_ids: list[str],
+    fold: int = 0,
+) -> pd.DataFrame:
+    """Select requested lesion-positive studies from one fold's training split."""
     if not 2 <= len(study_ids) <= 4 or len(set(study_ids)) != len(study_ids):
         raise ValueError("T24 requires 2–4 distinct study IDs")
-    train = set(resolve_split_patient_ids(splits, "train", fold=0))
-    excluded = set(resolve_split_patient_ids(splits, "val", fold=0)) | set(splits["test"])
+    train = set(resolve_split_patient_ids(splits, "train", fold=fold))
+    excluded = set(resolve_split_patient_ids(splits, "val", fold=fold)) | set(splits["test"])
     selected = select_studies(load_manifest(manifest), sorted(train - excluded))
     selected = selected[selected.study_id.isin(study_ids)]
     if len(selected) != len(study_ids) or set(selected.study_id) != set(study_ids):
-        raise ValueError("Every T24 study must be included in fold 0 training")
+        raise ValueError(f"Every T24 study must be included in fold {fold} training")
     if not (pd.to_numeric(selected["n_lesions"], errors="coerce") > 0).all():
         raise ValueError("Every T24 study must have a reference lesion")
     return selected
@@ -66,6 +71,13 @@ def evaluate_final_checkpoint(config: dict, root: Path, checkpoint: Path) -> dic
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--study-id", nargs="+", required=True)
+    parser.add_argument(
+        "--fold",
+        type=int,
+        choices=range(5),
+        default=0,
+        help="Frozen cross-validation fold to smoke-test (default: 0).",
+    )
     parser.add_argument("--epochs", type=int, choices=range(10, 21))
     parser.add_argument("--run-dir", type=Path, required=True)
     parser.add_argument("--resume", action="store_true")
@@ -77,11 +89,18 @@ def main() -> None:
     config["training"].update(load_config(root / "configs/t24_smoke.yaml")["training"])
     epochs_requested = args.epochs or config["training"]["max_epochs"]
     data = config["data"]
-    selected = select_cases(root / data["manifest"], load_splits(root / data["splits"]), args.study_id)
+    selected = select_cases(
+        root / data["manifest"],
+        load_splits(root / data["splits"]),
+        args.study_id,
+        fold=args.fold,
+    )
     receipt_path = root / data["processed_dir"] / "hf_cache_fold_manifest.json"
     receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
-    if receipt["fold"] != 0 or not set(selected.study_id) <= {item["study_id"] for item in receipt["files"]}:
-        raise ValueError("Prepare the fold 0 cache with T14 before running T24")
+    if receipt["fold"] != args.fold or not set(selected.study_id) <= {
+        item["study_id"] for item in receipt["files"]
+    }:
+        raise ValueError(f"Prepare the fold {args.fold} cache with T14 before running T24")
 
     run_dir = args.run_dir.resolve()
     manifest = run_dir / "manifest.csv"
@@ -95,7 +114,7 @@ def main() -> None:
         "cache_revision": receipt["dataset_revision"],
         "commit": revision,
     }
-    data.update(manifest=str(manifest), splits=str(split), fold=0)
+    data.update(manifest=str(manifest), splits=str(split), fold=args.fold)
     config["training"].update(max_epochs=epochs_requested, checkpoint_dir=str(checkpoint_dir))
     config["output"]["results_dir"] = str(run_dir / "results")
 
@@ -115,7 +134,9 @@ def main() -> None:
     patients = selected.patient_id.tolist()
     # Intentional overlap only in this private overfit fixture, never in the frozen split.
     split.write_text(json.dumps({
-        "mode": "5fold", "folds": {"0": {"train": patients, "val": patients}}, "test": [],
+        "mode": "5fold",
+        "folds": {str(args.fold): {"train": patients, "val": patients}},
+        "test": [],
     }), encoding="utf-8")
     config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
     print(f"T24 on {torch.cuda.get_device_name()}; studies: {config['t24']['studies']}", flush=True)
