@@ -9,6 +9,7 @@ Proyecto de segmentación 3D de lesiones de linfoma en FDG-PET/CT y evaluación 
 - [Plan experimental](docs/metodologia/plan_experimental.md): diseño técnico y evaluación.
 - [Brechas y oportunidades](docs/metodologia/gaps_y_oportunidades.md): hipótesis y motivación.
 - [Estado del arte](docs/referencias/estado_del_arte.md).
+- [Informe final](docs/informe/README.md): secciones, responsables y estado de redacción.
 - [Tabla comparativa](docs/referencias/tabla_comparativa.md) ([CSV](docs/referencias/tabla_comparativa.csv)).
 
 ## Instalación
